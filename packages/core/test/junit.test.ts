@@ -40,7 +40,7 @@ describe('toJUnitXml', () => {
     expect(xml).toContain('<testsuite name="Checkout" tests="2" failures="1" errors="0" skipped="0" time="2.500">');
     expect(xml).toContain('<testcase name="Case 1" classname="Checkout" time="1.250"/>');
     expect(xml).toContain(
-      '<failure message="Expected &lt;b&gt; &amp; &quot;quote&quot;" type="FAILURE">Expected &lt;b&gt; &amp; "quote"\nTrace: https://trace/2</failure>',
+      '<failure message="Expected &lt;b&gt; &amp; &quot;quote&quot;" type="FAILURE"><![CDATA[Expected <b> & "quote"\nTrace: https://trace/2]]></failure>',
     );
     expect(xml).toContain('<error message="ABORTED" type="ABORTED"></error>');
     expect(xml).toContain('<skipped message="NOT_EXECUTED" type="NOT_EXECUTED"></skipped>');
@@ -52,6 +52,7 @@ describe('toJUnitXml', () => {
       '1',
     );
     expect(xml).toContain('message="badbyte"');
+    expect(xml).toContain('<![CDATA[badbyte]]>');
   });
 
   it('collapses a run without per-test detail into one failing case', () => {
@@ -127,7 +128,7 @@ describe('toJUnitXml (CON-6433)', () => {
 
     expect(xml).toContain('<property name="contextqa.report" value="https://app.example.com/td/runs/9"/>');
     expect(xml).toContain(
-      '<failure message="Element not found" type="FAILURE">Element not found\nFailed step: Click on Submit\nError: Timed out after 30s\nException: NoSuchElementException\nReport: https://app.example.com/td/runs/9</failure>',
+      '<failure message="Element not found" type="FAILURE"><![CDATA[Element not found\nFailed step: Click on Submit\nError: Timed out after 30s\nException: NoSuchElementException\nReport: https://app.example.com/td/runs/9]]></failure>',
     );
     expect(xml).toContain('<system-out>[[ATTACHMENT|reports/contextqa-screenshots/2.png]]</system-out>');
   });
@@ -144,7 +145,7 @@ describe('toJUnitXml (CON-6433)', () => {
     const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [outcome(2, 'FAILURE', { failedStep })] }, '827');
 
     expect(xml).toContain(
-      '<failure message="The Pay button is not on the screen" type="FAILURE">Failed step 3: Click on Pay\nError: The Pay button is not on the screen\nExpected: The order is paid\nType: ELEMENT_NOT_FOUND</failure>',
+      '<failure message="The Pay button is not on the screen" type="FAILURE"><![CDATA[Failed step 3: Click on Pay\nError: The Pay button is not on the screen\nExpected: The order is paid\nType: ELEMENT_NOT_FOUND]]></failure>',
     );
   });
 
@@ -152,7 +153,7 @@ describe('toJUnitXml (CON-6433)', () => {
     const failedStep = { stepResultId: 501, step: 'Open login', message: 'Page did not load', hasScreenshot: false };
     const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [outcome(2, 'FAILURE', { failedStep })] }, '827');
 
-    expect(xml).toContain('<failure message="Page did not load" type="FAILURE">Failed step: Open login\nError: Page did not load</failure>');
+    expect(xml).toContain('<failure message="Page did not load" type="FAILURE"><![CDATA[Failed step: Open login\nError: Page did not load]]></failure>');
     expect(xml).not.toContain('<system-out>');
   });
 
@@ -166,15 +167,31 @@ describe('toJUnitXml (CON-6433)', () => {
     const xml = toJUnitXml({ runId: 9, reportUrl: 'https://app.example.com/td/runs/9', results: baseResults, passed: false, testCases: [testCase] }, '827');
 
     expect(xml).toContain(
-      '<failure message="Element not found" type="FAILURE">Element not found\nFailed step: Click on Submit\nResult: https://app.example.com/td/test_case_results/2\nTrace: https://trace/2\nReport: https://app.example.com/td/runs/9</failure>',
+      '<failure message="Element not found" type="FAILURE"><![CDATA[Element not found\nFailed step: Click on Submit\nResult: https://app.example.com/td/test_case_results/2\nTrace: https://trace/2\nReport: https://app.example.com/td/runs/9]]></failure>',
     );
+  });
+
+  it('writes a result link that still opens when it is copied out of the file (CON-7367)', () => {
+    const resultUrl = 'https://app.example.com/run-result-view?testCaseId=4&runResultId=41&isManualExecution=false';
+    const testCase = outcome(41, 'FAILURE', { message: 'Element not found', resultUrl });
+    const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [testCase] }, '827');
+
+    expect(xml).toContain(`Result: ${resultUrl}`);
+    expect(xml).not.toContain('&amp;runResultId');
+  });
+
+  it('splits a ]]> in the failure text so it cannot end the CDATA section', () => {
+    const testCase = outcome(2, 'FAILURE', { message: 'Expected a[b[0]]> 1' });
+    const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [testCase] }, '827');
+
+    expect(xml).toContain('type="FAILURE"><![CDATA[Expected a[b[0]]]]><![CDATA[> 1]]></failure>');
   });
 
   it('says which device a failing test ran on', () => {
     const testCase = outcome(2, 'FAILURE', { message: 'Element not found', platform: 'Android', device: 'Pixel 9' });
     const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [testCase] }, '827');
 
-    expect(xml).toContain('<failure message="Element not found" type="FAILURE">Element not found\nDevice: Android - Pixel 9</failure>');
+    expect(xml).toContain('<failure message="Element not found" type="FAILURE"><![CDATA[Element not found\nDevice: Android - Pixel 9]]></failure>');
   });
 
   it('collapses a run without per-test detail into one case timed by the wall-clock', () => {

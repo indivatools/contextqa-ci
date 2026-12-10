@@ -20227,7 +20227,7 @@ function renderCase(suite, testCase, reportUrl) {
   const tag = FAILED_RESULTS.has(testCase.result) ? "failure" : ERRORED_RESULTS.has(testCase.result) ? "error" : "skipped";
   const lines = [
     `${open2}>`,
-    `      <${tag} message="${xmlAttr(message)}" type="${xmlAttr(testCase.result)}">${xmlText(detail)}</${tag}>`
+    `      <${tag} message="${xmlAttr(message)}" type="${xmlAttr(testCase.result)}">${xmlCdata(detail)}</${tag}>`
   ];
   if (testCase.screenshotPath) {
     lines.push(`      <system-out>${xmlText(`[[ATTACHMENT|${testCase.screenshotPath}]]`)}</system-out>`);
@@ -20270,6 +20270,10 @@ function seconds(ms) {
 var INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 function xmlText(value) {
   return value.replace(INVALID_XML_CHARS, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function xmlCdata(value) {
+  const text = value.replace(INVALID_XML_CHARS, "");
+  return text ? `<![CDATA[${text.replace(/]]>/g, "]]]]><![CDATA[>")}]]>` : "";
 }
 function xmlAttr(value) {
   return xmlText(value).replace(/"/g, "&quot;").replace(/\n/g, "&#10;");

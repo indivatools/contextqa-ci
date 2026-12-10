@@ -67,7 +67,7 @@ function renderCase(suite: string, testCase: TestCaseOutcome, reportUrl: string 
   const tag = FAILED_RESULTS.has(testCase.result) ? 'failure' : ERRORED_RESULTS.has(testCase.result) ? 'error' : 'skipped';
   const lines = [
     `${open}>`,
-    `      <${tag} message="${xmlAttr(message)}" type="${xmlAttr(testCase.result)}">${xmlText(detail)}</${tag}>`,
+    `      <${tag} message="${xmlAttr(message)}" type="${xmlAttr(testCase.result)}">${xmlCdata(detail)}</${tag}>`,
   ];
   if (testCase.screenshotPath) {
     // The attachment convention Jenkins (junit-attachments) and GitLab read. The path is relative to
@@ -124,6 +124,15 @@ function xmlText(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+/**
+ * Element text as CDATA, so the file shows it as written: a result link keeps its plain `&` and still opens
+ * when it is copied out of the file (CON-7367). A `]]>` in the text would end the section, so it is split.
+ */
+function xmlCdata(value: string): string {
+  const text = value.replace(INVALID_XML_CHARS, '');
+  return text ? `<![CDATA[${text.replace(/]]>/g, ']]]]><![CDATA[>')}]]>` : '';
 }
 
 function xmlAttr(value: string): string {
