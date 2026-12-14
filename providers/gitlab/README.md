@@ -25,6 +25,8 @@ tab is the same in every view.
 [Summary and log views](https://github.com/indivatools/contextqa-ci/blob/main/docs/report-views.md) has
 a sample of each.
 
+`auto-fix` sets what happens after a failed run while ContextQA's auto-fix repairs the failed test cases: `report` (the default) waits for it and shows what it fixed in the log and the test report, `gate` also passes or fails the job on the result after auto-fix, and `off` reports the run as it ended. See [After auto-fix](https://github.com/indivatools/contextqa-ci#after-auto-fix).
+
 ## Self-managed GitLab
 
 Mirror this directory into a project on your instance and include it as

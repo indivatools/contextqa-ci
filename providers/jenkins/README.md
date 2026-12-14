@@ -52,6 +52,8 @@ default), each failure in full with a breakdown by suite (`'detailed'`), or ever
 The published test results are the same in every view.
 [Summary and log views](../../docs/report-views.md) has a sample of each.
 
+`autoFix` sets what happens after a failed run while ContextQA's auto-fix repairs the failed test cases: `report` (the default) waits for it and shows what it fixed in the console output and the test results, `gate` also passes or fails the job on the result after auto-fix, and `off` reports the run as it ended. See [After auto-fix](https://github.com/indivatools/contextqa-ci#after-auto-fix).
+
 ## Without the library
 
 ```groovy

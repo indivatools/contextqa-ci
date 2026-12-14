@@ -1,11 +1,14 @@
 import { parseArgs } from 'node:util';
 import {
+  AUTO_FIX_VALUES,
   ConfigError,
+  DEFAULT_AUTO_FIX,
   DEFAULT_VIEW,
   FAIL_ON_VALUES,
   VIEW_VALUES,
   screenshotDirFor,
   toBuildSource,
+  type AutoFix,
   type FailOn,
   type RunOptions,
   type View,
@@ -46,6 +49,10 @@ Options
   --view <view>                   CONTEXTQA_VIEW          What the log ends with: compact, standard
                                                           (default), detailed or full
   --fail-on <failure|never>       CONTEXTQA_FAIL_ON       Default failure
+  --auto-fix <mode>               CONTEXTQA_AUTO_FIX      After a failed run: report (default) waits for
+                                                          auto-fix and shows what it fixed; gate also
+                                                          passes or fails on the result after auto-fix;
+                                                          off reports the run as it ended
   --no-wait                       CONTEXTQA_WAIT=false    Trigger and exit without waiting
 
 Exit codes: 0 passed · 1 tests failed · 2 configuration/auth error · 3 infrastructure error or timeout
@@ -70,6 +77,7 @@ export function parseCommand(argv: string[], env: Env): ParsedCommand {
       json: { type: 'string' },
       view: { type: 'string' },
       'fail-on': { type: 'string' },
+      'auto-fix': { type: 'string' },
       'no-wait': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -91,6 +99,9 @@ export function parseCommand(argv: string[], env: Env): ParsedCommand {
   const view = pick(values.view, 'CONTEXTQA_VIEW') ?? DEFAULT_VIEW;
   if (!isView(view)) throw new ConfigError(`--view must be one of ${VIEW_VALUES.join(', ')}`);
 
+  const autoFix = pick(values['auto-fix'], 'CONTEXTQA_AUTO_FIX') ?? DEFAULT_AUTO_FIX;
+  if (!isAutoFix(autoFix)) throw new ConfigError(`--auto-fix must be one of ${AUTO_FIX_VALUES.join(', ')}`);
+
   const junitPath = pick(values.junit, 'CONTEXTQA_JUNIT_PATH');
   return {
     kind: 'run-plan',
@@ -110,6 +121,7 @@ export function parseCommand(argv: string[], env: Env): ParsedCommand {
           '--poll-interval',
         ),
         screenshotDir: junitPath ? screenshotDirFor(junitPath) : undefined,
+        autoFix,
       },
       failOn,
       view,
@@ -132,6 +144,10 @@ function isFailOn(value: string): value is FailOn {
 
 function isView(value: string): value is View {
   return (VIEW_VALUES as readonly string[]).includes(value);
+}
+
+function isAutoFix(value: string): value is AutoFix {
+  return (AUTO_FIX_VALUES as readonly string[]).includes(value);
 }
 
 function isFalse(value: string | undefined): boolean {

@@ -60,6 +60,7 @@ Every option can also be set with the environment variable shown.
 | `--junit <path>` | `CONTEXTQA_JUNIT_PATH` | | Write JUnit XML here, with failed-step screenshots in a `contextqa-screenshots` folder beside it. |
 | `--json <path>` | `CONTEXTQA_JSON_PATH` | | Write a JSON summary here. |
 | `--view <view>` | `CONTEXTQA_VIEW` | `standard` | How much the end of the log shows: `compact`, `standard`, `detailed` or `full`. See [Summary and log views](https://github.com/indivatools/contextqa-ci/blob/main/docs/report-views.md). |
+| `--auto-fix <mode>` | `CONTEXTQA_AUTO_FIX` | `report` | After a failed run: `report` waits for ContextQA's auto-fix and shows what it fixed; `gate` also passes or fails on the result after auto-fix; `off` reports the run as it ended. See [After auto-fix](https://github.com/indivatools/contextqa-ci#after-auto-fix). |
 | `--timeout <seconds>` | `CONTEXTQA_TIMEOUT` | `3600` | How long to wait for the run. |
 | `--poll-interval <seconds>` | `CONTEXTQA_POLL_INTERVAL` | `15` | Seconds between status checks. |
 | `--fail-on <failure\|never>` | `CONTEXTQA_FAIL_ON` | `failure` | `never` reports the result without failing. |

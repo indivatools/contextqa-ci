@@ -1,4 +1,5 @@
-import type { RunResults, RunSummary, TestCaseOutcome } from './types.js';
+import { AUTO_FIX_OFF, AUTO_FIX_RUNNING, FINAL_AUTO_FIX_PHASES } from './auto-fix.js';
+import type { AutoFixResults, RunResults, RunSummary, TestCaseOutcome } from './types.js';
 
 const MS_PER_SECOND = 1_000;
 const SECONDS_PER_MINUTE = 60;
@@ -65,6 +66,43 @@ export function bySuite(testCases: TestCaseOutcome[]): Map<string, TestCaseOutco
     else suites.set(suite, [testCase]);
   }
   return suites;
+}
+
+/**
+ * The run after auto-fix in one phrase, as "FAILURE: 2 of 3 passed, 1 failed; 2 fixed by auto-fix". Undefined when
+ * the server did not say (auto-fix `off`, an older server) or auto-fix is off for the run.
+ */
+export function autoFixVerdict(autoFix: AutoFixResults | undefined): string | undefined {
+  if (!autoFix || autoFix.status === AUTO_FIX_OFF) return undefined;
+  const others: [number, string][] = [
+    [autoFix.failedCount, 'failed'],
+    [autoFix.abortedCount, 'aborted'],
+    [autoFix.stoppedCount, 'stopped'],
+    [autoFix.notExecutedCount, 'not run'],
+    [autoFix.queuedCount, 'still re-running'],
+  ];
+  const counts = [
+    `${autoFix.passedCount} of ${autoFix.totalCount} passed`,
+    ...others.filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`),
+  ];
+  const stillRunning = autoFix.status === AUTO_FIX_RUNNING ? ' (auto-fix was still running when the timeout ran out)' : '';
+  return `${autoFix.result}: ${counts.join(', ')}; ${autoFix.fixedCount} fixed by auto-fix${stillRunning}`;
+}
+
+/** What auto-fix did for a failed test case, in a few words; undefined when it did not say. */
+export function autoFixNote(t: TestCaseOutcome): string | undefined {
+  const autoFix = t.autoFix;
+  if (!autoFix) return undefined;
+  if (autoFix.passedOnRerun) return 'passed on its re-run';
+  if (autoFix.phase === 'NOT_FIXABLE') return autoFix.notFixableReason ? `not fixed (${autoFix.notFixableReason})` : 'not fixed';
+  if (autoFix.phase === 'ATTEMPTS_EXHAUSTED') return 'not fixed (out of re-runs)';
+  if (FINAL_AUTO_FIX_PHASES.has(autoFix.phase)) return 'done';
+  return `still in progress (${autoFix.phase})`;
+}
+
+/** Test cases that count as passed because auto-fix fixed them (`auto-fix: gate`): they failed in the run itself. */
+export function fixedByAutoFix(testCases: TestCaseOutcome[]): TestCaseOutcome[] {
+  return testCases.filter((t) => t.autoFix?.passedOnRerun === true && !isFailing(t));
 }
 
 /** Where a test case ran, as `Web - Chrome` or `Android - Pixel 9`; '' when the server did not say. */

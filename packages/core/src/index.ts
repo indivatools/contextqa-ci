@@ -1,4 +1,5 @@
 export { authHeaders, isApiToken } from './auth.js';
+export { AUTO_FIX_VALUES, DEFAULT_AUTO_FIX, type AutoFix } from './auto-fix.js';
 export { toBuildSource } from './build-source.js';
 export { ContextQAClient, type ClientDeps, type FetchFn, type SleepFn } from './client.js';
 export {

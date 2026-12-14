@@ -30,6 +30,8 @@ failing test case with its error, device and a link to its result in ContextQA (
 each failure in full with a breakdown by suite (`detailed`), or every test case (`full`). The **Tests**
 tab is the same in every view. [Summary and log views](../../docs/report-views.md) has a sample of each.
 
+`auto-fix` sets what happens after a failed run while ContextQA's auto-fix repairs the failed test cases: `report` (the default) waits for it and shows what it fixed in the log and the test results, `gate` also passes or fails the job on the result after auto-fix, and `off` reports the run as it ended. See [After auto-fix](https://github.com/indivatools/contextqa-ci#after-auto-fix).
+
 ## How it runs
 
 The `run` job uses `cimg/node` and starts the CLI with `npx contextqa@1`. The test step records the

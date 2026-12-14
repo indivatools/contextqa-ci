@@ -46,6 +46,10 @@ spec:
       description: How much the end of the job log shows, from `compact` (the verdict and report link) to `full` (every test case). The JUnit results are the same in every view.
       default: standard
       options: [compact, standard, detailed, full]
+    auto-fix:
+      description: "What to do about ContextQA's auto-fix after a failed run: `report` waits for it, within the timeout, and shows which test cases it fixed, still failing the job on the run's own result; `gate` also passes or fails the job on the result after auto-fix; `off` reports the run as it ended."
+      default: report
+      options: [report, gate, 'off']
     image-tag:
       description: Tag of ghcr.io/indivatools/contextqa-cli to run.
       default: '1'
@@ -69,6 +73,7 @@ spec:
     CONTEXTQA_TIMEOUT: '$[[ inputs.timeout ]]'
     CONTEXTQA_FAIL_ON: '$[[ inputs.fail-on ]]'
     CONTEXTQA_VIEW: '$[[ inputs.view ]]'
+    CONTEXTQA_AUTO_FIX: '$[[ inputs.auto-fix ]]'
     CONTEXTQA_JUNIT_PATH: contextqa-junit.xml
   script:
     - contextqa run-plan

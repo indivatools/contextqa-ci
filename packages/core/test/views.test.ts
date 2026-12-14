@@ -675,3 +675,70 @@ describe('renderLog', () => {
     ]);
   });
 });
+
+describe('after auto-fix (CON-7376)', () => {
+  const RERUN = `${PORTAL}/run-result-view?runResultId=13&testCaseId=1003`;
+
+  /** Run 4512 after auto-fix: it fixed case 3 (its re-run 13 passed); case 2 had no fix proposed. */
+  function afterAutoFix(gate: boolean): RunSummary {
+    const run = failedRun();
+    run.results!.autoFix = {
+      status: 'DONE',
+      result: 'FAILURE',
+      totalCount: 5,
+      passedCount: 3,
+      failedCount: 1,
+      abortedCount: 1,
+      stoppedCount: 0,
+      notExecutedCount: 0,
+      queuedCount: 0,
+      fixedCount: 1,
+      failedTestCases: [],
+    };
+    const [, sso, checkout] = run.testCases!;
+    sso!.autoFix = { phase: 'NOT_FIXABLE', passedOnRerun: false, notFixableReason: 'NO_FIX_PROPOSED' };
+    checkout!.autoFix = { phase: 'DONE', passedOnRerun: true, rerunResultUrl: RERUN };
+    if (gate) checkout!.result = 'SUCCESS';
+    return run;
+  }
+
+  it('the summary says how the run stands after auto-fix, and what auto-fix did for each failure', () => {
+    const summary = renderSummary(afterAutoFix(false), '827', 'standard');
+
+    expect(summary).toContain('**After auto-fix:** ❌ FAILURE: 3 of 5 passed, 1 failed, 1 aborted; 1 fixed by auto-fix');
+    expect(summary).toContain('Auto-fix: not fixed (NO_FIX_PROPOSED)');
+    expect(summary).toContain(`✅ Auto-fix: passed on its re-run ([re-run](${RERUN.replace('&', '&amp;')}))`);
+    expect(summary).not.toContain('#### Fixed by auto-fix');
+  });
+
+  it('gate: the summary lists the test cases auto-fix fixed apart from the failures', () => {
+    const summary = renderSummary(afterAutoFix(true), '827', 'standard');
+
+    expect(summary).toContain('#### Fixed by auto-fix');
+    expect(summary).toContain(`| [Checkout with saved card](${PORTAL}/td/test_case_results/3) | Payments | [✅ Passed](${RERUN.replace('&', '&amp;')}) |`);
+    expect(renderSummary(afterAutoFix(true), '827', 'compact')).toContain('**Fixed by auto-fix:** [Checkout with saved card]');
+  });
+
+  it('the log says it too, in every view', () => {
+    const standard = renderLog(afterAutoFix(false), 'standard');
+    const compact = renderLog(afterAutoFix(false), 'compact');
+    const gate = renderLog(afterAutoFix(true), 'standard');
+
+    expect(standard).toContain('After auto-fix: FAILURE: 3 of 5 passed, 1 failed, 1 aborted; 1 fixed by auto-fix');
+    expect(standard).toContain('    Auto-fix: not fixed (NO_FIX_PROPOSED)');
+    expect(standard).toContain(`    Auto-fix: passed on its re-run ${RERUN}`);
+    expect(compact).toContain('After auto-fix: FAILURE: 3 of 5 passed, 1 failed, 1 aborted; 1 fixed by auto-fix');
+    expect(gate).toContain('Fixed by auto-fix (failed in the run, passed on their re-run):');
+    expect(gate).toContain(`  Payments › Checkout with saved card ${RERUN}`);
+  });
+
+  it('says nothing about auto-fix when the server did not, or auto-fix is off for the run', () => {
+    const off = failedRun();
+    off.results!.autoFix = { ...afterAutoFix(false).results!.autoFix!, status: 'OFF' };
+
+    for (const run of [failedRun(), off]) {
+      expect(renderSummary(run, '827', 'standard')).not.toContain('auto-fix');
+      expect(renderLog(run, 'standard').join('\n')).not.toContain('auto-fix');
+    }
+  });
+});

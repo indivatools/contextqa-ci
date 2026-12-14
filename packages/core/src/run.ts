@@ -2,10 +2,19 @@ import { openAsBlob } from 'node:fs';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import { isApiToken } from './auth.js';
+import {
+  AUTO_FIX_OFF,
+  AUTO_FIX_RUNNING,
+  DEFAULT_AUTO_FIX,
+  FINAL_AUTO_FIX_PHASES,
+  type AutoFix,
+} from './auto-fix.js';
 import { ContextQAClient, defaultSleep, resultPageOf, screenshotUrlOf, type ClientDeps, type SleepFn } from './client.js';
-import { AuthError, ConfigError, InfraError, RunTimeoutError } from './errors.js';
+import { AuthError, ConfigError, HttpError, InfraError, RunTimeoutError } from './errors.js';
 import {
   RUN_STATUS_COMPLETED,
+  type AutoFixResults,
+  type AutoFixTestCase,
   type BuildSource,
   type FailedStep,
   type Reporter,
@@ -26,6 +35,7 @@ const NOT_PASSING = new Set(['FAILURE', 'ABORTED']);
 const MAX_FAILURE_DETAILS = 50;
 /** Step results that keep failing (not refused) stop being asked for, so an outage can't stall the report. */
 const MAX_STEP_READ_FAILURES = 3;
+const HTTP_BAD_REQUEST = 400;
 
 export interface RunDeps extends ClientDeps {
   now?: () => number;
@@ -58,20 +68,44 @@ export async function runTestPlan(options: RunOptions, reporter: Reporter, deps:
     return { runId: trigger.id, reportUrl: trigger.url, passed: true };
   }
 
-  const results = await waitForCompletion(client, reporter, trigger.id, trigger.url, options, sleep, now);
+  const deadline = now() + options.timeoutSeconds * MS_PER_SECOND;
+  const ended = await waitForCompletion(client, reporter, trigger.id, trigger.url, options, sleep, now, deadline);
+  const autoFixMode = options.autoFix ?? DEFAULT_AUTO_FIX;
+  const isWaitingForAutoFix = autoFixMode !== 'off' && ended.result !== PASSING_RESULT;
+  const results = isWaitingForAutoFix
+    ? await waitForAutoFix(client, reporter, trigger.id, ended, options, sleep, now, deadline)
+    : ended;
   const reportUrl = results.reportFileUrl ?? trigger.url;
   const testCases = await collectTestCases(client, reporter, trigger.id, options.token);
   if (testCases) {
     linkResults(testCases, reportUrl);
     await addFailureDetails(client, reporter, testCases, options.screenshotDir);
+    const isGatingAfterAutoFix = autoFixMode === 'gate' && isAutoFixDone(results.autoFix);
+    addAutoFix(testCases, results.autoFix, reportUrl, isGatingAfterAutoFix);
   }
   return {
     runId: trigger.id,
     reportUrl: reportUrl ?? undefined,
     results,
     testCases,
-    passed: results.result === PASSING_RESULT,
+    passed: isPassed(results, autoFixMode),
   };
+}
+
+/**
+ * The job's verdict: the run's own result, or with `gate` the result after auto-fix once auto-fix is done. A run
+ * auto-fix was still working on when the timeout ran out, or one it is off for, keeps its own result.
+ */
+function isPassed(results: RunResults, autoFixMode: AutoFix): boolean {
+  const autoFix = results.autoFix;
+  if (autoFixMode === 'gate' && isAutoFixDone(autoFix)) return autoFix?.result === PASSING_RESULT;
+  return results.result === PASSING_RESULT;
+}
+
+/** Auto-fix has nothing left to change: not off, not still running, and not cut short by the timeout. */
+function isAutoFixDone(autoFix: AutoFixResults | undefined): boolean {
+  return autoFix !== undefined && autoFix.status !== AUTO_FIX_RUNNING && autoFix.status !== AUTO_FIX_OFF
+    && autoFix.timedOut !== true;
 }
 
 function validate(options: RunOptions): void {
@@ -133,8 +167,8 @@ async function waitForCompletion(
   options: RunOptions,
   sleep: SleepFn,
   now: () => number,
+  deadline: number,
 ): Promise<RunResults> {
-  const deadline = now() + options.timeoutSeconds * MS_PER_SECOND;
   let lastProgress = '';
   for (;;) {
     if (now() >= deadline) {
@@ -161,6 +195,89 @@ async function waitForCompletion(
     }
     if (results.status === RUN_STATUS_COMPLETED) return results;
   }
+}
+
+/**
+ * After a failed run, reads it with `include=autoFix` until auto-fix has nothing left to change (its status is not
+ * RUNNING) or the timeout runs out; then the run is reported as auto-fix left it. A server that predates
+ * `include=autoFix` answers without the block (or, with no such include, a 400): the run is reported as it ended.
+ */
+async function waitForAutoFix(
+  client: ContextQAClient,
+  reporter: Reporter,
+  runId: number,
+  ended: RunResults,
+  options: RunOptions,
+  sleep: SleepFn,
+  now: () => number,
+  deadline: number,
+): Promise<RunResults> {
+  let lastProgress = '';
+  for (;;) {
+    let results: RunResults;
+    try {
+      results = await client.results(runId, true);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === HTTP_BAD_REQUEST) return ended;
+      if (!(error instanceof InfraError)) throw error;
+      reporter.warn(`Reading auto-fix for run ${runId} failed, retrying: ${error.message}`);
+      if (now() >= deadline) return ended;
+      await sleep(options.pollIntervalSeconds * MS_PER_SECOND);
+      continue;
+    }
+    const autoFix = results.autoFix;
+    if (!autoFix || autoFix.status === AUTO_FIX_OFF) return results;
+    const progress = formatAutoFixProgress(autoFix);
+    if (progress !== lastProgress) {
+      reporter.info(progress);
+      lastProgress = progress;
+    }
+    if (autoFix.status !== AUTO_FIX_RUNNING) return results;
+    if (now() >= deadline) {
+      reporter.warn(`Auto-fix was still running when the ${options.timeoutSeconds}s timeout ran out; reporting where it stood`);
+      return { ...results, autoFix: { ...autoFix, timedOut: true } };
+    }
+    await sleep(options.pollIntervalSeconds * MS_PER_SECOND);
+  }
+}
+
+function formatAutoFixProgress(autoFix: AutoFixResults): string {
+  const failed = autoFix.failedTestCases.length;
+  const pending = autoFix.failedTestCases.filter((t) => !FINAL_AUTO_FIX_PHASES.has(t.phase)).length;
+  const state = autoFix.status === AUTO_FIX_RUNNING ? `${pending} of ${failed} failed test cases still in progress` : 'done';
+  return `Auto-fix: ${state} | fixed ${autoFix.fixedCount} | after auto-fix ${autoFix.passedCount}/${autoFix.totalCount} passed`;
+}
+
+/**
+ * Records on each failed test case what auto-fix did, with a link to the re-run that passed. When the job gates on
+ * the result after auto-fix, a test case whose re-run passed counts as passed: its result becomes SUCCESS, and
+ * `autoFix` says it failed in the run.
+ */
+function addAutoFix(
+  testCases: TestCaseOutcome[],
+  autoFix: AutoFixResults | undefined,
+  reportUrl: string | null | undefined,
+  isGate: boolean,
+): void {
+  if (!autoFix) return;
+  const byResultId = new Map(autoFix.failedTestCases.map((entry) => [entry.testCaseResultId, entry]));
+  const portal = portalOf(reportUrl);
+  for (const testCase of testCases) {
+    const entry = byResultId.get(testCase.id);
+    if (!entry) continue;
+    const passedOnRerun = entry.phase === 'DONE' && entry.result === PASSING_RESULT;
+    const hasRerun = entry.latestTestCaseResultId !== undefined && entry.latestTestCaseResultId !== entry.testCaseResultId;
+    const rerunResultUrl = hasRerun && portal ? rerunUrl(portal, entry) : undefined;
+    testCase.autoFix = { phase: entry.phase, passedOnRerun, rerunResultUrl, notFixableReason: entry.notFixableReason };
+    if (isGate && passedOnRerun) testCase.result = PASSING_RESULT;
+  }
+}
+
+/** The re-run's result page, as ContextQA's UI opens a result. */
+function rerunUrl(portal: string, entry: AutoFixTestCase): string {
+  const query = new URLSearchParams({ runResultId: String(entry.latestTestCaseResultId) });
+  if (entry.testCaseId !== undefined) query.set('testCaseId', String(entry.testCaseId));
+  return `${portal}/run-result-view?${query}`;
 }
 
 function formatProgress(results: RunResults): string {
@@ -203,19 +320,25 @@ async function collectTestCases(
  * test cases unlinked rather than guessing.
  */
 function linkResults(testCases: TestCaseOutcome[], reportUrl: string | null | undefined): void {
-  if (!reportUrl) return;
+  const portal = portalOf(reportUrl);
+  if (!portal) return;
+  for (const testCase of testCases) {
+    testCase.resultUrl = resultUrl(portal, testCase);
+  }
+}
+
+/** The ContextQA a run link (`<portal>/td/runs/<id>`) points into; undefined for a link of any other shape. */
+function portalOf(reportUrl: string | null | undefined): string | undefined {
+  if (!reportUrl) return undefined;
   let url: URL;
   try {
     url = new URL(reportUrl);
   } catch {
-    return;
+    return undefined;
   }
   const portalPath = RUN_PAGE_PATH.exec(url.pathname)?.[1];
-  if (portalPath === undefined || (url.protocol !== 'https:' && url.protocol !== 'http:')) return;
-  const portal = `${url.origin}${portalPath}`;
-  for (const testCase of testCases) {
-    testCase.resultUrl = resultUrl(portal, testCase);
-  }
+  if (portalPath === undefined || (url.protocol !== 'https:' && url.protocol !== 'http:')) return undefined;
+  return `${url.origin}${portalPath}`;
 }
 
 function resultUrl(portal: string, testCase: TestCaseOutcome): string {
