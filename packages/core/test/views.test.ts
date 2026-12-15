@@ -707,7 +707,7 @@ describe('after auto-fix (CON-7376)', () => {
 
     expect(summary).toContain('**After auto-fix:** ❌ FAILURE: 3 of 5 passed, 1 failed, 1 aborted; 1 fixed by auto-fix');
     expect(summary).toContain('Auto-fix: not fixed (NO_FIX_PROPOSED)');
-    expect(summary).toContain(`✅ Auto-fix: passed on its re-run ([re-run](${RERUN.replace('&', '&amp;')}))`);
+    expect(summary).toContain(`✅ Auto-fix: passed on its re-run ([re-run](${RERUN.replaceAll('&', '&amp;')}))`);
     expect(summary).not.toContain('#### Fixed by auto-fix');
   });
 
@@ -715,7 +715,7 @@ describe('after auto-fix (CON-7376)', () => {
     const summary = renderSummary(afterAutoFix(true), '827', 'standard');
 
     expect(summary).toContain('#### Fixed by auto-fix');
-    expect(summary).toContain(`| [Checkout with saved card](${PORTAL}/td/test_case_results/3) | Payments | [✅ Passed](${RERUN.replace('&', '&amp;')}) |`);
+    expect(summary).toContain(`| [Checkout with saved card](${PORTAL}/td/test_case_results/3) | Payments | [✅ Passed](${RERUN.replaceAll('&', '&amp;')}) |`);
     expect(renderSummary(afterAutoFix(true), '827', 'compact')).toContain('**Fixed by auto-fix:** [Checkout with saved card]');
   });
 
