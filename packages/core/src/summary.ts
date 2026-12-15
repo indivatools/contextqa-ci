@@ -1,11 +1,14 @@
 import {
   PASSED_RESULT,
   UNSAFE_CHARS,
+  autoFixNote,
+  autoFixVerdict,
   byDevice,
   bySuite,
   clip,
   deviceLabel,
   failureFacts,
+  fixedByAutoFix,
   formatDuration,
   isFailing,
   passedOf,
@@ -61,6 +64,11 @@ export function renderSummary(summary: RunSummary, planId: string, view: View = 
     if (devices.size > 0) {
       lines.push('', `**Devices:** ${[...devices].map(([device, cases]) => `${md(device)}: ${passedOf(cases)}`).join(' · ')}`);
     }
+    const afterAutoFix = autoFixVerdict(r.autoFix);
+    if (afterAutoFix) {
+      const icon = r.autoFix?.result === PASSED_RESULT ? '✅' : '❌';
+      lines.push('', `**After auto-fix:** ${icon} ${md(afterAutoFix)}`);
+    }
     if (reportUrl) lines.push('', `[Open the full report in ContextQA](${reportUrl})`);
   }
 
@@ -69,8 +77,10 @@ export function renderSummary(summary: RunSummary, planId: string, view: View = 
     return fit(lines);
   }
   const failing = testCases.filter(isFailing);
+  const fixedTests = fixedByAutoFix(testCases);
   if (shown === 'compact') {
     if (failing.length > 0) lines.push('', `**Failing:** ${namedTests(failing)}`);
+    if (fixedTests.length > 0) lines.push('', `**Fixed by auto-fix:** ${namedTests(fixedTests)}`);
     return fit(lines);
   }
 
@@ -79,6 +89,7 @@ export function renderSummary(summary: RunSummary, planId: string, view: View = 
   if (failing.length > 0) {
     lines.push('', '#### Failing test cases', '', ...(shown === 'standard' ? failureTable(failing, withDevice) : failureBlocks(failing)));
   }
+  if (fixedTests.length > 0) lines.push('', ...fixedTable(fixedTests));
   if (shown === 'detailed') lines.push(...otherTests(testCases.filter((t) => !isFailing(t)), withDevice));
   if (shown === 'full' && testCases.length > 0) lines.push('', ...allTests(testCases, withDevice));
   return fit(lines);
@@ -99,6 +110,8 @@ function verdictLine(summary: RunSummary, r: RunResults, reportUrl: string | und
     ...others.filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`),
     formatDuration(runTime(r)),
   ];
+  const afterAutoFix = autoFixVerdict(r.autoFix);
+  if (afterAutoFix) parts.push(`after auto-fix ${md(afterAutoFix)}`);
   if (devices.length > 0) {
     const named = devices.slice(0, MAX_NAMED_DEVICES).map(md);
     if (devices.length > MAX_NAMED_DEVICES) named.push(`+${devices.length - MAX_NAMED_DEVICES} more`);
@@ -119,10 +132,29 @@ function failureTable(failing: TestCaseOutcome[], withDevice: boolean): string[]
     ? ['| Test case | Suite | Device | Result | Message |', '|---|---|---|---|---|']
     : ['| Test case | Suite | Result | Message |', '|---|---|---|---|'];
   for (const t of failing.slice(0, MAX_LISTED_TESTS)) {
-    const message = [md(clip(shortFailure(t), MAX_FACT_CHARS)), traceLink(t)].filter(Boolean).join(' · ');
+    const message = [md(clip(shortFailure(t), MAX_FACT_CHARS)), traceLink(t), autoFixCell(t)].filter(Boolean).join(' · ');
     lines.push(`| ${linkedName(t)} | ${md(t.suite)} | ${deviceCell(t, withDevice)}${md(t.result)} | ${message} |`);
   }
   return [...lines, ...more(failing.length, MAX_LISTED_TESTS)];
+}
+
+/** Test cases that failed in the run and count as passed because auto-fix fixed them (`auto-fix: gate`). */
+function fixedTable(fixedTests: TestCaseOutcome[]): string[] {
+  const lines = ['#### Fixed by auto-fix', '', '| Test case | Suite | Re-run |', '|---|---|---|'];
+  for (const t of fixedTests.slice(0, MAX_LISTED_TESTS)) {
+    const rerun = href(t.autoFix?.rerunResultUrl);
+    lines.push(`| ${linkedName(t)} | ${md(t.suite)} | ${rerun ? `[✅ Passed](${rerun})` : '✅ Passed'} |`);
+  }
+  return [...lines, ...more(fixedTests.length, MAX_LISTED_TESTS)];
+}
+
+/** "✅ Auto-fix: passed on its re-run" with the re-run's link, for a failing test case auto-fix said something about. */
+function autoFixCell(t: TestCaseOutcome): string {
+  const note = autoFixNote(t);
+  if (!note) return '';
+  const rerun = href(t.autoFix?.rerunResultUrl);
+  const icon = t.autoFix?.passedOnRerun ? '✅ ' : '';
+  return `${icon}Auto-fix: ${md(note)}${rerun ? ` ([re-run](${rerun}))` : ''}`;
 }
 
 function suiteTable(testCases: TestCaseOutcome[]): string[] {
@@ -153,6 +185,8 @@ function failureBlocks(failing: TestCaseOutcome[]): string[] {
     );
     const trace = traceLink(t);
     if (trace) items.push(`- ${trace}`);
+    const autoFix = autoFixCell(t);
+    if (autoFix) items.push(`- ${autoFix}`);
     if (items.length > 0) lines.push('', ...items);
   }
   return [...lines, ...more(failing.length, MAX_LISTED_TESTS)];

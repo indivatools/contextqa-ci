@@ -56,6 +56,11 @@ commands:
         enum: [compact, standard, detailed, full]
         default: standard
         description: How much the end of the job log shows, from `compact` (the verdict and report link) to `full` (every test case). The JUnit results are the same in every view.
+      auto-fix:
+        type: enum
+        enum: [report, gate, 'off']
+        default: report
+        description: "What to do about ContextQA's auto-fix after a failed run: `report` waits for it, within the timeout, and shows which test cases it fixed, still failing the job on the run's own result; `gate` also passes or fails the job on the result after auto-fix; `off` reports the run as it ended."
       results-dir:
         type: string
         default: contextqa-results
@@ -79,6 +84,7 @@ commands:
             CONTEXTQA_TIMEOUT: << parameters.timeout >>
             CONTEXTQA_FAIL_ON: << parameters.fail-on >>
             CONTEXTQA_VIEW: << parameters.view >>
+            CONTEXTQA_AUTO_FIX: << parameters.auto-fix >>
             CONTEXTQA_JUNIT_PATH: << parameters.results-dir >>/contextqa.xml
           # The exit code is held back until the results are stored, because a
           # failing step would skip store_test_results.
@@ -128,6 +134,10 @@ jobs:
         type: enum
         enum: [compact, standard, detailed, full]
         default: standard
+      auto-fix:
+        type: enum
+        enum: [report, gate, 'off']
+        default: report
       cli-version:
         type: string
         default: '1'
@@ -160,6 +170,7 @@ jobs:
           timeout: << parameters.timeout >>
           fail-on: << parameters.fail-on >>
           view: << parameters.view >>
+          auto-fix: << parameters.auto-fix >>
           cli-version: << parameters.cli-version >>
 
 examples:

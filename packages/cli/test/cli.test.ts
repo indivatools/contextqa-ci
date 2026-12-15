@@ -65,6 +65,18 @@ describe('parseCommand', () => {
     expect(view(['--view', 'detailed'], { CONTEXTQA_VIEW: 'compact' })).toBe('detailed');
   });
 
+  it('reads auto-fix from --auto-fix or CONTEXTQA_AUTO_FIX, report when neither is set (CON-7376)', () => {
+    const autoFix = (argv: string[], env: Record<string, string> = {}): string | undefined => {
+      const command = parseCommand(['run-plan', '--plan-id', '1', ...argv], env);
+      return command.kind === 'run-plan' ? command.config.run.autoFix : undefined;
+    };
+
+    expect(autoFix([])).toBe('report');
+    expect(autoFix(['--auto-fix', 'gate'])).toBe('gate');
+    expect(autoFix([], { CONTEXTQA_AUTO_FIX: 'off' })).toBe('off');
+    expect(autoFix(['--auto-fix', 'gate'], { CONTEXTQA_AUTO_FIX: 'off' })).toBe('gate');
+  });
+
   it('never reads the token from a flag', () => {
     expect(() => parseCommand(['run-plan', '--plan-id', '1', '--token', 'x'], {})).toThrow();
   });
@@ -74,6 +86,7 @@ describe('parseCommand', () => {
     [['run-plan', '--plan-id', '1', '--fail-on', 'sometimes'], '--fail-on'],
     [['run-plan', '--plan-id', '1', '--timeout', '-5'], '--timeout'],
     [['run-plan', '--plan-id', '1', '--view', 'tiny'], '--view must be one of compact, standard, detailed, full'],
+    [['run-plan', '--plan-id', '1', '--auto-fix', 'maybe'], '--auto-fix must be one of off, report, gate'],
     [['deploy'], 'unknown command'],
   ])('rejects %j', (argv, message) => {
     expect(() => parseCommand(argv, {})).toThrow(message);

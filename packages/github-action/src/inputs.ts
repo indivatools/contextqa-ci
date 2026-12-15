@@ -1,10 +1,13 @@
 import {
+  AUTO_FIX_VALUES,
   ConfigError,
+  DEFAULT_AUTO_FIX,
   DEFAULT_VIEW,
   FAIL_ON_VALUES,
   VIEW_VALUES,
   screenshotDirFor,
   toBuildSource,
+  type AutoFix,
   type FailOn,
   type RunOptions,
   type View,
@@ -33,6 +36,10 @@ export function readInputs(getInput: (name: string) => string): ActionConfig {
   if (!(VIEW_VALUES as readonly string[]).includes(view)) {
     throw new ConfigError(`view must be one of ${VIEW_VALUES.join(', ')}`);
   }
+  const autoFix = value('auto-fix') ?? DEFAULT_AUTO_FIX;
+  if (!(AUTO_FIX_VALUES as readonly string[]).includes(autoFix)) {
+    throw new ConfigError(`auto-fix must be one of ${AUTO_FIX_VALUES.join(', ')}`);
+  }
 
   const junitPath = value('junit-path');
   return {
@@ -47,6 +54,7 @@ export function readInputs(getInput: (name: string) => string): ActionConfig {
       timeoutSeconds: seconds(value('timeout'), DEFAULT_TIMEOUT_SECONDS, 'timeout'),
       pollIntervalSeconds: seconds(value('poll-interval'), DEFAULT_POLL_INTERVAL_SECONDS, 'poll-interval'),
       screenshotDir: junitPath ? screenshotDirFor(junitPath) : undefined,
+      autoFix: autoFix as AutoFix,
     },
     failOn: failOn as FailOn,
     view: view as View,

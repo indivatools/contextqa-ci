@@ -74,9 +74,13 @@ check('reports an infra failure on exit 3', r.failure?.contains('server, network
 r = run(libFile, work, bin, [planId: '827', cliVersion: '1.2.0', timeout: 600], [FAKE_EXIT: '0'])
 check('honours cliVersion and timeout', r.log.contains('contextqa@1.2.0') && r.log.contains('CONTEXTQA_TIMEOUT=600'), r.log)
 check('shows the standard view unless told otherwise', r.log.contains('CONTEXTQA_VIEW=standard'), r.log)
+check('reports auto-fix unless told otherwise', r.log.contains('CONTEXTQA_AUTO_FIX=report'), r.log)
 
 r = run(libFile, work, bin, [planId: '827', view: 'detailed'], [FAKE_EXIT: '0'])
 check('passes the view', r.log.contains('CONTEXTQA_VIEW=detailed'), r.log)
+
+r = run(libFile, work, bin, [planId: '827', autoFix: 'gate'], [FAKE_EXIT: '0'])
+check('passes auto-fix', r.log.contains('CONTEXTQA_AUTO_FIX=gate'), r.log)
 
 r = run(libFile, work, bin, [:], [:])
 check('requires planId', r.failure == 'contextqaRunPlan: planId is required', r.failure)

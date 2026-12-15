@@ -198,6 +198,7 @@ describe('runTask', () => {
   it.each([
     [{ failOn: 'sometimes' }, 'failOn must be one of'],
     [{ view: 'tiny' }, 'view must be one of compact, standard, detailed, full'],
+    [{ autoFix: 'maybe' }, 'autoFix must be one of off, report, gate'],
   ])('fails cleanly on bad input %j', async (inputs, message) => {
     const f = fakeIo({ planId: '827', token: TOKEN, ...inputs });
     await runTask(f.io, { fetch: new FakeServer().fetch, ...fakeTime() });

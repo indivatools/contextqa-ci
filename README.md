@@ -85,6 +85,7 @@ The `view` input sets how much the summary and the log show; see
 | `wait` | `true` | `false` starts the run and moves on without waiting. |
 | `fail-on` | `failure` | `never` reports the result without failing the job. |
 | `view` | `standard` | How much the job summary and the log show: `compact`, `standard`, `detailed` or `full`. See [Summary and log views](#summary-and-log-views). |
+| `auto-fix` | `report` | What to do about ContextQA's auto-fix after a failed run: `report`, `gate` or `off`. See [After auto-fix](#after-auto-fix). |
 | `junit-path` | | Also write JUnit XML to this path, with failed-step screenshots in a `contextqa-screenshots` folder beside it. |
 | `api-url` | `https://server.contextqa.com` | Change only for a dedicated or on-premises ContextQA. |
 
@@ -211,6 +212,29 @@ test case in their own test report.
 | `Screenshot for test case result … not saved` | The screenshot could not be fetched in time, or was larger than 10 MB. The failed step is still reported; the screenshot is in the ContextQA report. |
 | `did not finish within 3600s` | The plan takes longer than the timeout. Raise `timeout`, and your CI's own job timeout above it. |
 | `view must be one of compact, standard, detailed, full` | `view` (`--view`, `CONTEXTQA_VIEW`) has another value. Use one of these four, in lower case. |
+| `auto-fix must be one of off, report, gate` | `auto-fix` (`--auto-fix`, `CONTEXTQA_AUTO_FIX`) has another value. Use one of these three, in lower case. |
+| `Auto-fix was still running when the …s timeout ran out` | Auto-fix had not finished when `timeout` ran out. The report shows where it stood, and the job is judged on the run's own result. Raise `timeout` to wait longer. |
+
+## After auto-fix
+
+ContextQA's auto-fix repairs a failed test case and re-runs it, after the run itself has ended. The run's own
+result never changes; ContextQA shows the run after auto-fix beside it. `auto-fix` sets what the integration
+does about it:
+
+| `auto-fix` | After a failed run | The job passes or fails on |
+|---|---|---|
+| `report` (default) | Waits, within `timeout`, until auto-fix has nothing left to do, then shows the run after auto-fix and, for each failed test case, what auto-fix did, with a link to its re-run | The run's own result |
+| `gate` | The same, and a test case auto-fix fixed counts as passed: the JUnit report shows it passed with a note that it failed in the run, and the summary lists it under **Fixed by auto-fix** | The result after auto-fix |
+| `off` | Reports the run as it ended | The run's own result |
+
+It waits only after a failed run, and only while auto-fix is on for the run; that adds the minutes auto-fix
+takes. If auto-fix is still working when `timeout` runs out, the report says where it stood, and `gate` keeps
+the run's own result. It needs a ContextQA server that answers `include=autoFix` on the results endpoint; an
+older one is reported as the run ended. No new token permission is needed.
+
+Set `auto-fix: gate` in the GitHub Action, the GitLab component and the CircleCI orb, `autoFix: gate` in the
+Azure DevOps task, `autoFix: 'gate'` in the Jenkins step, `CONTEXTQA_AUTO_FIX: gate` in the Bitbucket pipe, or
+`--auto-fix gate` (or `CONTEXTQA_AUTO_FIX=gate`) for the CLI and the container image.
 
 ## Security
 
