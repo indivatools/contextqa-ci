@@ -1,0 +1,20 @@
+name: ContextQA staging regression
+description: Run a ContextQA test plan through a Railway agent after staging deployment
+inputs:
+  agent_url:
+    description: HTTPS Railway agent URL
+    required: true
+  agent_token:
+    description: Secret token configured on the Railway agent
+    required: true
+  timeout_seconds:
+    description: Maximum time to wait for the regression result
+    default: '900'
+outputs:
+  result:
+    description: Regression status
+  run_id:
+    description: ContextQA run ID
+runs:
+  using: node24
+  main: ci/run.mjs
