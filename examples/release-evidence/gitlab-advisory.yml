@@ -1,0 +1,32 @@
+# Include this local file from a GitLab pipeline with a trusted "preview" job.
+# The preview job must verify CI_COMMIT_SHA against the deployed artifact and
+# export CONTEXTQA_ENVIRONMENT through a dotenv artifact.
+contextqa-release-evidence:
+  stage: test
+  image:
+    name: ghcr.io/indivatools/contextqa-cli:1
+    entrypoint: ['']
+  needs:
+    - job: preview
+      artifacts: true
+  # Keep masked, protected credentials off untrusted and fork pipelines.
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  timeout: 25m
+  variables:
+    CONTEXTQA_TIMEOUT: '1200'
+    CONTEXTQA_FAIL_ON: never
+  script:
+    - test -n "${CONTEXTQA_PLAN_ID:-}" && test -n "${CONTEXTQA_ENVIRONMENT:-}"
+    - mkdir -p reports
+    - printf '%s\n' "$CI_COMMIT_SHA" > reports/candidate-sha.txt
+    - contextqa run-plan --junit reports/contextqa.xml --json reports/contextqa.json
+  artifacts:
+    when: always
+    access: maintainer
+    expire_in: 14 days
+    paths:
+      - reports/candidate-sha.txt
+      - reports/contextqa.json
+    reports:
+      junit: reports/contextqa.xml

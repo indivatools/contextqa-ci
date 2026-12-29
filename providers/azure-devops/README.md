@@ -15,7 +15,7 @@ steps:
 
 ## Setup
 
-1. Install the **ContextQA Test Plan** extension from the Visual Studio Marketplace into your organization.
+1. Install the **ContextQA Test Plan** extension shared with your organization. For an internal pilot, follow [Microsoft’s packaging and sharing instructions](https://learn.microsoft.com/en-us/azure/devops/extend/publish/overview) using the private extension manifest in this directory.
 2. Add `CONTEXTQA_TOKEN` as a **secret** pipeline variable (or in a variable group). Use an API token with
    `TEST_PLAN_EXECUTE` (which also covers build uploads) and `TEST_PLAN_RESULTS_READ`, plus `TEST_CASE_RESULTS_READ` for per-test results and failure details (optionally `TEST_STEP_RESULTS_READ` for older runs' failure details). Azure does not expose secret variables to tasks on its
    own; the `token` input (or an `env:` mapping) is what passes it in.
@@ -42,3 +42,7 @@ error and device, linked to its result in ContextQA; `view` shows less or more. 
 
 Output variables: `runId`, `reportUrl`, `result`, `passed`, `totalCount`, `passedCount`, `failedCount`.
 Give the step a `name:` to read them in later steps, e.g. `$(contextqa.result)`.
+
+## Measure release velocity
+
+Start with `failOn: never` and retain the run ID, counts, result and the exact candidate commit as advisory quality evidence. Keep your production deployments and incident records in the existing delivery platform. Use the [release velocity guide](https://learning.contextqa.com/ai-software-factory/ai-software-factory/measure-release-velocity?utm_source=azure_devops&utm_medium=referral&utm_campaign=contextqa_dora&utm_content=extension_overview) to compare QA decision time with production lead time and stability.

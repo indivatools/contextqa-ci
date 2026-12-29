@@ -51,3 +51,20 @@ Keep production deployments in the existing provider integration or deployment A
 For [DX](https://docs.getdx.com/reports/dora-metrics/), load the same evidence into a [custom table](https://docs.getdx.com/custom-tables/) and join against connected releases. For [Apache DevLake](https://devlake.apache.org/docs/DORA/), configure the existing GitHub/GitLab deployment source and incident connector, then join evidence from a separate governed table in Grafana or downstream reporting. Start with one service per repository or use a service manifest for a monorepo.
 
 For GitLab, Jenkins, Azure Pipelines, CircleCI or Bitbucket, use the corresponding integration from the [CI README](../../README.md), capture the equivalent run ID and status, and publish the same evidence record. Keep provider output mapping and preview validation in the caller.
+
+## GitLab DORA and merge request evidence
+
+For a repository already on GitLab, copy [the advisory job](gitlab-advisory.yml) into a local include. Use a GitLab version that supports `artifacts:access: maintainer`, and pin the ContextQA CLI image to the digest verified by your team before rolling it out.
+
+- Keep the job on a protected, trusted ref with a reachable disposable preview. Configure `CONTEXTQA_PLAN_ID` and a masked, protected `CONTEXTQA_TOKEN` in GitLab.
+- Wire the existing preview job as `preview` in `needs`, or change that name in the example. Have it verify the preview's deployed revision against `CI_COMMIT_SHA` and expose the corresponding `CONTEXTQA_ENVIRONMENT` ID through a dotenv artifact. Use a unique environment per concurrent preview, or serialize the deploy and test lifecycle. Merge-result or squash builds need an independently verified mapping to the production artifact.
+- Start with advisory output. Find JUnit in pipeline test results and inspect the summary and recorded candidate SHA in the job artifacts. An infrastructure error or missing JSON stays inconclusive and needs triage. Restrict artifact access and account for visibility of JUnit test names before enabling the job in a public project.
+- Keep your production deploy job separate and declare `deployment_tier: production` on its environment. Set up GitLab incident data for stability metrics. Neither the preview nor the QA job should emit a production deployment record. Check a known deployment and incident against the GitLab dashboard, then record deployment rework separately if it is missing from your view.
+
+[GitLab DORA setup](https://docs.gitlab.com/user/analytics/dora_metrics/) · [GitLab job artifact access](https://docs.gitlab.com/ci/yaml/#artifactsaccess)
+
+## Backstage service catalog
+
+Copy the relevant links from [the Backstage descriptor](catalog-info.yaml) into your service's existing `metadata.links`. Give service owners a path from the catalog to the setup guide, their authorized CI evidence, and their delivery dashboard. Keep private or short-lived per-run URLs out of shared descriptors. Use [OpenDORA](https://github.com/DevoteamNL/opendora) with DevLake if the platform team already uses that plugin to render delivery metrics. The descriptor shows how to link the documentation from a catalog entity.
+
+[Backstage catalog links](https://backstage.io/docs/features/software-catalog/descriptor-format/#links-optional)
