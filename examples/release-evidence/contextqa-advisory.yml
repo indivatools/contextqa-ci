@@ -1,0 +1,104 @@
+# Copy to .github/workflows/contextqa-advisory.yml in the application repository.
+# Call only after a dedicated preview has been verified against the candidate SHA.
+name: ContextQA advisory evidence
+on:
+  workflow_call:
+    inputs:
+      candidate-sha:
+        type: string
+        required: true
+      service:
+        type: string
+        required: true
+      preview-environment-id:
+        type: string
+        required: true
+    secrets:
+      contextqa-token:
+        required: true
+
+permissions: {}
+
+jobs:
+  quality-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Record quality-check start
+        id: timing
+        run: echo "started_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+      - name: Run ContextQA
+        id: contextqa
+        uses: indivatools/contextqa-ci@ea25ee2e7095b04e67e98fc3f64cdad02f0e3114 # v1.2.0
+        with:
+          plan-id: ${{ vars.CONTEXTQA_TEST_PLAN_ID }}
+          environment: ${{ inputs.preview-environment-id }}
+          token: ${{ secrets.contextqa-token }}
+          fail-on: never
+          timeout: '1200'
+      - name: Save a release join record
+        if: ${{ always() && steps.timing.outcome == 'success' }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          CANDIDATE_SHA: ${{ inputs.candidate-sha }}
+          ENVIRONMENT_ID: ${{ inputs.preview-environment-id }}
+          STARTED_AT: ${{ steps.timing.outputs.started_at }}
+          RUN_ID: ${{ steps.contextqa.outputs.run-id }}
+          VERDICT: ${{ steps.contextqa.outputs.result }}
+          TOTAL: ${{ steps.contextqa.outputs.total-count }}
+          PASSED: ${{ steps.contextqa.outputs.passed-count }}
+          FAILED: ${{ steps.contextqa.outputs.failed-count }}
+          ACTION_OUTCOME: ${{ steps.contextqa.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from datetime import datetime, UTC
+
+          env = os.environ
+          if not re.fullmatch(r"[0-9a-f]{40}", env["CANDIDATE_SHA"]):
+              raise SystemExit("Supply the verified full candidate SHA")
+          if not env["SERVICE"].strip() or not env["ENVIRONMENT_ID"].strip():
+              raise SystemExit("Service and preview environment ID are required")
+
+          def count(name):
+              value = env[name]
+              return int(value) if value.isdecimal() else None
+
+          total, passed, failed = map(count, ("TOTAL", "PASSED", "FAILED"))
+          decision = "inconclusive"
+          if env["ACTION_OUTCOME"] == "success" and env["RUN_ID"] and total:
+              if env["VERDICT"] == "SUCCESS" and passed == total and failed == 0:
+                  decision = "pass"
+              if env["VERDICT"] == "FAILURE" and failed:
+                  decision = "fail"
+          record = {
+              "schema_version": 1,
+              "event_type": "quality_verification",
+              "source": "contextqa-ci",
+              "mode": "advisory",
+              "repository": env["GITHUB_REPOSITORY"],
+              "service": env["SERVICE"],
+              "candidate_sha": env["CANDIDATE_SHA"],
+              "preview_environment_id": env["ENVIRONMENT_ID"],
+              "ci_run_id": env["GITHUB_RUN_ID"],
+              "ci_run_attempt": env["GITHUB_RUN_ATTEMPT"],
+              "contextqa_run_id": env["RUN_ID"] or None,
+              "provider_result": env["VERDICT"] or None,
+              "decision": decision,
+              "counts": {"total": total, "passed": passed, "failed": failed},
+              "check_started_at": env["STARTED_AT"],
+              "evidence_observed_at": datetime.now(UTC).isoformat(),
+          }
+          with open("contextqa-release-evidence.json", "w", encoding="utf-8") as output:
+              json.dump(record, output, indent=2)
+              output.write("\n")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && steps.timing.outcome == 'success' }}
+        with:
+          name: contextqa-release-evidence-${{ github.run_attempt }}
+          path: contextqa-release-evidence.json
+          if-no-files-found: error
+          retention-days: 30
