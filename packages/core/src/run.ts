@@ -184,7 +184,7 @@ async function collectTestCases(
     return await client.testCaseResults(runId);
   } catch (error) {
     if (error instanceof AuthError) {
-      reporter.warn('Per-test results skipped: the token lacks the TEST_CASE_RESULTS_READ permission.');
+      reporter.warn('Per-test results skipped: the token lacks the Test cases: Read permission.');
       return undefined;
     }
     if (error instanceof ConfigError || error instanceof InfraError) {
@@ -229,7 +229,7 @@ function resultUrl(portal: string, testCase: TestCaseOutcome): string {
 
 /**
  * The failed step, its error and its screenshot for each failed test. The current engine records the
- * failed step on the result row itself; `GET /test_step_results` (needs `TEST_STEP_RESULTS_READ`) is
+ * failed step on the result row itself; `GET /test_step_results` (needs `Test cases: Read`) is
  * only read when that is missing (older runs) or for a screenshot the row does not link. Best-effort
  * like the per-test results: nothing here can change the verdict.
  */
@@ -254,7 +254,7 @@ async function addFailureDetails(
           // Refused once is refused for the run. The permission is optional: when the row already
           // carries the failed step, only its screenshot is lost, which is not worth a warning.
           canReadSteps = false;
-          const message = 'the token lacks the TEST_STEP_RESULTS_READ permission.';
+          const message = 'the token lacks the Test cases: Read permission.';
           if (testCase.failedStep) reporter.info(`Failed-step screenshots skipped: ${message}`);
           else reporter.warn(`Step results skipped: ${message}`);
         } else {

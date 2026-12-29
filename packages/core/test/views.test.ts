@@ -461,7 +461,7 @@ describe('renderSummary views', () => {
   it.each(VIEW_VALUES)('explains missing per-test detail on a failed run in the %s view', (view) => {
     const md = renderSummary(withoutTestCases(failedRun()), '827', view);
 
-    expect(md).toContain('TEST_CASE_RESULTS_READ');
+    expect(md).toContain('Test cases: Read');
     expect(md).not.toContain('#### Suites');
   });
 });

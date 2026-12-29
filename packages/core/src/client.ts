@@ -168,7 +168,7 @@ export class ContextQAClient {
 
   /**
    * The first failed or aborted step of a test case result, or undefined when every step passed.
-   * Needs the `TEST_STEP_RESULTS_READ` permission.
+   * Needs the `Test cases: Read` permission.
    */
   async failedStep(testCaseResultId: number): Promise<FailedStep | undefined> {
     const body = await this.getJson(

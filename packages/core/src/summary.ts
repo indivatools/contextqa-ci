@@ -28,7 +28,7 @@ const MAX_CELL_CHARS = 300;
 /** GitHub drops a step's job summary entirely above 1 MiB, so a summary stops, at a line, short of it. */
 const MAX_SUMMARY_BYTES = 1_000_000;
 const CUT_NOTE = '_The summary stops here to stay within the size limit for job summaries; the report has every test case._';
-const MISSING_DETAIL = '_Per-test results need an API token with the `TEST_CASE_RESULTS_READ` permission._';
+const MISSING_DETAIL = '_Per-test results need an API token with the `Test cases: Read` permission._';
 
 /**
  * Markdown run summary, rendered by GitHub's job summary and Azure DevOps' Extensions tab. Each view adds

@@ -19828,7 +19828,7 @@ var ContextQAClient = class {
   }
   /**
    * The first failed or aborted step of a test case result, or undefined when every step passed.
-   * Needs the `TEST_STEP_RESULTS_READ` permission.
+   * Needs the `Test cases: Read` permission.
    */
   async failedStep(testCaseResultId) {
     const body = await this.getJson(
@@ -20494,7 +20494,7 @@ async function collectTestCases(client, reporter, runId, token) {
     return await client.testCaseResults(runId);
   } catch (error2) {
     if (error2 instanceof AuthError) {
-      reporter.warn("Per-test results skipped: the token lacks the TEST_CASE_RESULTS_READ permission.");
+      reporter.warn("Per-test results skipped: the token lacks the Test cases: Read permission.");
       return void 0;
     }
     if (error2 instanceof ConfigError || error2 instanceof InfraError) {
@@ -20541,7 +20541,7 @@ async function addFailureDetails(client, reporter, testCases, screenshotDir) {
       } catch (error2) {
         if (error2 instanceof AuthError) {
           canReadSteps = false;
-          const message = "the token lacks the TEST_STEP_RESULTS_READ permission.";
+          const message = "the token lacks the Test cases: Read permission.";
           if (testCase.failedStep) reporter.info(`Failed-step screenshots skipped: ${message}`);
           else reporter.warn(`Step results skipped: ${message}`);
         } else {
@@ -20598,7 +20598,7 @@ var MAX_FACT_CHARS2 = 1e3;
 var MAX_CELL_CHARS = 300;
 var MAX_SUMMARY_BYTES = 1e6;
 var CUT_NOTE = "_The summary stops here to stay within the size limit for job summaries; the report has every test case._";
-var MISSING_DETAIL = "_Per-test results need an API token with the `TEST_CASE_RESULTS_READ` permission._";
+var MISSING_DETAIL = "_Per-test results need an API token with the `Test cases: Read` permission._";
 function renderSummary(summary2, planId, view = DEFAULT_VIEW) {
   const shown = viewOrDefault(view);
   const lines = [`### ContextQA \xB7 test plan ${planId}`, ""];
