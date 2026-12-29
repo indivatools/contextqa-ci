@@ -4,6 +4,44 @@ Changes to the ContextQA CI integrations: the GitHub Action, the `contextqa` CLI
 the GitLab, CircleCI, Azure DevOps, Bitbucket and Jenkins wrappers. `@v1`, `:1` and `@1` always point to
 the latest 1.x release, so these updates reach existing pipelines without any change on your side.
 
+## 1.2.1 — 2026-12-29
+
+Result links that open wherever you copy them from, a safer Jenkins step, and token instructions that match
+the permission names you see in ContextQA.
+
+### Fixed
+
+- **Result links in the JUnit report.** A link copied out of the JUnit file itself could open an error page,
+  because the file stored its `&` as `&amp;`. The file now keeps each link exactly as your browser needs it.
+- **Jenkins no longer publishes an earlier build's report.** When a run stopped before it wrote its own
+  JUnit report, for example because of a wrong token, the `contextqaRunPlan` step could publish the report
+  left in the workspace by a previous build. The step now removes that file before it starts.
+
+### Improved
+
+- **Token permissions use today's names.** The docs, and the messages about missing per-test results and
+  screenshots, now say **Test plans: Run** and **Test cases: Read**, as ContextQA does, instead of the older
+  `TEST_PLAN_EXECUTE`, `TEST_PLAN_RESULTS_READ`, `TEST_CASE_RESULTS_READ` and `TEST_STEP_RESULTS_READ`.
+- **Jenkins guide.** The [Jenkins README](providers/jenkins/README.md) now covers Freestyle jobs and setup
+  without Jenkins admin rights, adds a troubleshooting section, and its example without the shared library
+  publishes the test results when the plan fails too.
+- **More help with token errors.** The README's troubleshooting table explains more causes of HTTP 401, 403
+  and 500.
+
+### Added
+
+- **Release-gate lab.** A [local lab](docs/devrel/README.md) shows how a pipeline handles a pass, a failure,
+  an empty run and a timeout. It needs Node.js 24 and no ContextQA account.
+- **Release evidence example.** A [workflow to copy](examples/release-evidence/README.md) that records the
+  ContextQA result for each commit, with an optional export to LinearB.
+
+### Compatibility
+
+- No change to inputs, outputs or exit codes, and a run's pass or fail verdict is decided exactly as before.
+- In the JUnit report, the text of each failed, errored or skipped test is now written as CDATA. JUnit
+  readers show the same text as before; only a tool that searches the raw file sees a difference.
+- In Jenkins, a build now fails with exit code 2 if the step cannot remove the earlier report.
+
 ## 1.2.0 — 2026-11-12
 
 Choose how much of each run your CI shows, see where each test case ran, and go from any test case
