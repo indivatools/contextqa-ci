@@ -41,6 +41,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify a live ContextQA verdict through Railway
+        if: vars.CONTEXTQA_RAILWAY_PILOT_LANE == '' || vars.CONTEXTQA_RAILWAY_PILOT_LANE == matrix.lane
         env:
           EXPECTED: ${{ matrix.verdict }}
           AGENT_URL: ${{ vars[format('RAILWAY_PILOT_{0}_URL', matrix.lane)] }}
@@ -52,7 +53,7 @@ jobs:
             baseUrl: process.env.AGENT_URL, token: process.env.AGENT_TOKEN, timeout: 3600,
           });
           if (result.status !== process.env.EXPECTED || !result.runId) {
-            throw new Error('The pilot did not return the expected verdict and run ID.');
+            throw new Error(`Expected ${process.env.EXPECTED}, received ${result.status}. Run ID present: ${Boolean(result.runId)}.`);
           }
           console.log(`Verified the live ContextQA ${result.status} verdict through Railway.`);
           if (result.status !== 'passed') process.exitCode = 1;
