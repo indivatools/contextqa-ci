@@ -35,15 +35,9 @@ You need two things from ContextQA:
 
 1. **The test plan ID.** Open the plan in ContextQA; the ID is the number in the URL
    (`…/plans/827/…` → `827`). The plan's **CI/CD** tab also generates a ready-made snippet for your provider.
-2. **An API token.** Create one under **Settings › API tokens** (or from the plan's **CI/CD** tab) with these
-   permissions:
-
-   | Permission | Needed for |
-   |---|---|
-   | `TEST_PLAN_EXECUTE` | starting the run, and uploading a mobile build (required) |
-   | `TEST_PLAN_RESULTS_READ` | waiting for the result (required) |
-   | `TEST_CASE_RESULTS_READ` | per-test results in your CI's test report, the job summary and the log (recommended) |
-   | `TEST_STEP_RESULTS_READ` | failed-step screenshots, and failure details for runs from older ContextQA versions (optional) |
+2. **An API token.** In the workspace that owns the plan, open **Settings › API tokens**.
+   Use an account whose role grants **Test plans › Run** and **Test cases › Read** (shown as **View** in the token picker).
+   Select **Run** on **Test plans** to start the plan. The picker includes **View** on **Test cases**, which CI needs to read the run results.
 
    Store it as a secret in your CI, named `CONTEXTQA_TOKEN`. Never commit it to the repository.
 
