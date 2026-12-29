@@ -23,8 +23,8 @@ integration for each, built on this command:
 
    | Permission | Needed for |
    |---|---|
-   | **Test plans: Run** | starting the run, and uploading a mobile build (required) |
-   | **Test cases: Read** | waiting for the result, per-test results, device details, result links and failed-step screenshots (required) |
+   | **Test plans: Run** (`TEST_PLANS_RUN`) | starting the run, and uploading a mobile build (required) |
+   | **Test cases: Read** (`TEST_CASES_READ`) | waiting for the result, per-test results, device details, result links and failed-step screenshots (required) |
 
    Store it as a secret in your CI and pass it as the `CONTEXTQA_TOKEN` environment variable. The token is
    read from the environment only, never from a flag, so it does not appear in process listings or logs.

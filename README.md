@@ -40,10 +40,10 @@ You need two things from ContextQA:
 
    | Permission | Needed for |
    |---|---|
-   | **Test plans: Run** | starting the run, and uploading a mobile build (required) |
-   | **Test cases: Read** | waiting for the result, per-test results, and failed-step screenshots (required) |
+   | **Test plans: Run** (`TEST_PLANS_RUN`) | starting the run, and uploading a mobile build (required) |
+   | **Test cases: Read** (`TEST_CASES_READ`) | waiting for the result, per-test results, and failed-step screenshots (required) |
 
-   The token can only do what the role of the person who created it allows, so that role needs both permissions too.
+   A token made on the plan's **CI/CD** tab gets them by itself. The token can only do what the role of the person who created it allows, so that role needs both permissions too.
 
    Store it as a secret in your CI, named `CONTEXTQA_TOKEN`. Never commit it to the repository.
 
@@ -213,8 +213,9 @@ test case in their own test report.
 | Message | Cause |
 |---|---|
 | `ContextQA token is missing` | The `CONTEXTQA_TOKEN` secret is not set, or not passed to the step. |
-| `refused the token (HTTP 401)` | The token is wrong, expired or revoked. Create a new one. |
-| `refused the token (HTTP 403)` | The token lacks a permission listed in [Before you start](#before-you-start), or the runner's IP is outside the token's allowlist. |
+| `refused the token (HTTP 401)` | The token is wrong, expired or revoked: create a new one. A valid token also gets this when it belongs to a ContextQA on another address: set `api-url` to that ContextQA's API address. |
+| `refused the token (HTTP 403)` | The token lacks a permission listed in [Before you start](#before-you-start), or the runner's IP is outside the token's allowlist. If the message contains a web page (HTML), `api-url` is the address of the web app instead of the API. |
+| `returned HTTP 500` when the run starts | The server failed, or it could not read the token. Check the token and `api-url` first, then retry. |
 | `not found (HTTP 404)` | The `api-url` is wrong, or the plan ID does not exist in the token's workspace. |
 | `Per-test results skipped` | The token, or its creator's role, lacks **Test cases: Read**. The verdict is unaffected; only per-test detail is missing. |
 | `Per-test results need a ContextQA API token` | The token is a legacy CI token, which reports counts only. Create an API token for per-test detail. |

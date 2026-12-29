@@ -63,6 +63,11 @@ private int runCli(String planId) {
     // variable, so Groovy never interpolates the token or user input into it.
     return sh(returnStatus: true, label: "ContextQA test plan ${planId}", script: '''
         set -u
+        # A report left by an earlier build must not be published if this run stops before writing its own.
+        rm -f -- "$CONTEXTQA_JUNIT_PATH" || {
+            echo "ERROR: cannot remove the earlier report at $CONTEXTQA_JUNIT_PATH" >&2
+            exit 2
+        }
         run_npx() {
             npx --yes "contextqa@${CONTEXTQA_CLI_VERSION}" run-plan
         }
