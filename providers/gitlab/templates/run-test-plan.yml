@@ -2,9 +2,10 @@
 # it passes. JUnit results appear in the merge request's test summary.
 #
 #   include:
-#     - component: gitlab.com/contextqa/contextqa-ci/run-test-plan@1
+#     - component: gitlab.com/contextqa-open-source/contextqa-ci/run-test-plan@1.2.0
 #       inputs:
 #         plan-id: "827"
+#         image-tag: "1.2.0"
 #
 # CONTEXTQA_TOKEN must be a masked CI/CD variable; it reaches the job as an
 # environment variable and is never an input, so it can't land in the YAML.

@@ -6,8 +6,8 @@ the run passed.
 
 | Your CI | Integration | Guide |
 |---|---|---|
-| GitHub Actions | `uses: indivatools/contextqa-ci@v1` | [below](#github-actions) |
-| GitLab CI/CD | CI/CD Catalog component | [providers/gitlab](providers/gitlab) |
+| GitHub Actions | [GitHub Marketplace](https://github.com/marketplace/actions/contextqa-test-plan) · `uses: indivatools/contextqa-ci@v1` | [GitHub Actions setup](#github-actions) |
+| GitLab CI/CD | [GitLab CI/CD Catalog](https://gitlab.com/explore/catalog/contextqa-open-source/contextqa-ci) | [GitLab setup](providers/gitlab) |
 | Jenkins | shared library step `contextqaRunPlan` | [providers/jenkins](providers/jenkins) |
 | Azure Pipelines | `ContextQARunTestPlan@1` task | [providers/azure-devops](providers/azure-devops) |
 | CircleCI | `contextqa/run-test-plan` orb | [providers/circleci](providers/circleci) |
