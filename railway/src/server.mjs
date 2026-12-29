@@ -43,6 +43,7 @@ export function createAgent(config, fetchUpstream = fetch) {
   const { agentToken, apiToken, planId, environment, origin } = config;
   const expected = digest(`Bearer ${agentToken}`);
   async function upstream(url) {
+    if (url.origin !== origin.origin) throw new Error('ContextQA origin mismatch');
     const response = await fetchUpstream(url, {
       headers: { authorization: `Bearer ${apiToken}`, accept: 'application/json' },
       redirect: 'error',
@@ -83,7 +84,12 @@ export function createAgent(config, fetchUpstream = fetch) {
       }
 
       const [, runId] = runRoute;
-      const payload = await upstream(new URL(`/test_plan_results/${runId}/results`, origin));
+      const resultUrl = new URL(origin);
+      resultUrl.pathname = `/test_plan_results/${runId}/results`;
+      const payload = await upstream(resultUrl);
+      if (payload?.testPlanId != null && String(payload.testPlanId) !== planId) {
+        return send(502, { error: 'ContextQA returned a result for a different test plan' });
+      }
       const evidenceUrl = reportUrl(payload?.reportFileUrl);
       if (typeof payload?.status !== 'string' || !payload.status) {
         return send(502, { error: 'ContextQA did not return a run status' });
@@ -91,12 +97,14 @@ export function createAgent(config, fetchUpstream = fetch) {
       if (payload.status !== 'STATUS_COMPLETED') {
         return send(200, { runId, status: 'pending', evidenceUrl });
       }
+      const failedCount = Number.isSafeInteger(payload.failedCount) ? payload.failedCount : undefined;
+      const verdict = { runId, evidenceUrl, providerResult: payload.result, failedCount };
       if (payload.result === 'SUCCESS' && Number.isSafeInteger(payload.passedCount) &&
           payload.passedCount > 0 && payload.passedCount === payload.totalCount) {
-        return send(200, { runId, status: 'passed', evidenceUrl });
+        return send(200, { ...verdict, status: 'passed' });
       }
       if (payload.result === 'SUCCESS' || ['FAILURE', 'ABORTED', 'STOPPED'].includes(payload.result)) {
-        return send(200, { runId, status: 'failed', evidenceUrl });
+        return send(200, { ...verdict, status: 'failed' });
       }
       return send(502, { error: 'ContextQA returned an unrecognized result' });
     } catch (error) {

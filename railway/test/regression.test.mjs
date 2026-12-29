@@ -41,6 +41,7 @@ test('passes only after the completion flag and returns run evidence', async t =
   ]);
   assert.deepEqual(await run(), {
     runId: '123', evidenceUrl: 'https://portal.example/runs/123', status: 'passed',
+    providerResult: 'SUCCESS', failedCount: undefined,
   });
   assert.equal(calls.length, 3);
   assert.equal(calls[0].url, 'https://contextqa.example/test_plans/42/execution?environment=7');
@@ -85,4 +86,14 @@ test('rejects success with no executed tests', async t => {
     start(), Response.json({ status: 'STATUS_COMPLETED', result: 'SUCCESS', passedCount: 0, totalCount: 0 }),
   ]);
   assert.equal((await run()).status, 'failed');
+});
+
+test('rejects a result that identifies a different test plan', async t => {
+  const { run } = await startAgent(t, [
+    start(),
+    Response.json({
+      testPlanId: 99, status: 'STATUS_COMPLETED', result: 'SUCCESS', passedCount: 1, totalCount: 1,
+    }),
+  ]);
+  assert.equal((await run()).status, 'error');
 });

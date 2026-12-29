@@ -45,7 +45,7 @@ jobs:
         env:
           EXPECTED: ${{ matrix.verdict }}
           AGENT_URL: ${{ vars[format('RAILWAY_PILOT_{0}_URL', matrix.lane)] }}
-          AGENT_TOKEN: ${{ secrets[format('RAILWAY_PILOT_{0}_TOKEN', matrix.lane)] }}
+          AGENT_TOKEN: ${{ secrets.RAILWAY_PILOT_PASS_TOKEN }}
         run: |
           node --input-type=module <<'JS'
           import { runRegression } from './railway/ci/run.mjs';
@@ -54,6 +54,10 @@ jobs:
           });
           if (result.status !== process.env.EXPECTED || !result.runId) {
             throw new Error(`Expected ${process.env.EXPECTED}, received ${result.status}. Run ID present: ${Boolean(result.runId)}.`);
+          }
+          if (result.status === 'failed' &&
+              (result.providerResult !== 'FAILURE' || !(result.failedCount > 0))) {
+            throw new Error('Expected an actual test failure from ContextQA, with at least one failed test.');
           }
           console.log(`Verified the live ContextQA ${result.status} verdict through Railway.`);
           if (result.status !== 'passed') process.exitCode = 1;
