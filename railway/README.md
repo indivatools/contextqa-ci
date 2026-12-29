@@ -7,6 +7,10 @@ Staging healthy → GitHub Actions → Railway QA agent → ContextQA test plan
                        ← CI verdict and ContextQA run ID ←
 ```
 
+The adapter is in pilot validation. Use the [local release-gate lab](../docs/devrel/README.md) to
+exercise the CI behavior with synthetic data. The listing and examples will be updated when the
+live pilot is verified.
+
 ## Deploy and configure
 
 1. Open the Railway template once the listing is published. For the first maintainer deployment, connect this repository to a Railway service using the included Dockerfile and generate a public HTTPS domain. Railway uses `/health` to check whether the service can receive requests.

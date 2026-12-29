@@ -16,6 +16,15 @@ the run passed.
 
 All of them run the same engine, so behaviour, options and exit codes are identical everywhere.
 
+## Learn with a release-gate lab
+
+Use the [local staging release-gate lab](docs/devrel/README.md) to see how a pipeline handles a passing test,
+a regression, an empty run, and a timeout. It runs on Node.js 24 with synthetic responses and needs no
+ContextQA account, Railway project, or credentials.
+
+For engineering teams adopting coding agents, the [release evidence guide](docs/devrel/release-gates-for-ai-software-factories.md)
+shows what to log and measure from staging through human approval and promotion.
+
 ## Release evidence and DORA metrics
 
 Use the [release evidence example](examples/release-evidence/) to record the ContextQA result by commit, replay the DORA joins locally, and send a quality measure to LinearB.

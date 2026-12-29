@@ -28,6 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Verify the release-gate learning lab
+        if: matrix.node == 24
+        run: node docs/devrel/release-gate.mjs all
 
   # The Action runs the committed dist/, so a stale bundle ships stale code.
   bundle-current:
