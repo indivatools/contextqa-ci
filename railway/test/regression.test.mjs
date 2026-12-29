@@ -41,6 +41,7 @@ test('passes only after the completion flag and returns run evidence', async t =
   ]);
   assert.deepEqual(await run(), {
     runId: '123', evidenceUrl: 'https://portal.example/runs/123', status: 'passed',
+    providerResult: 'SUCCESS', failedCount: undefined,
   });
   assert.equal(calls.length, 3);
   assert.equal(calls[0].url, 'https://contextqa.example/test_plans/42/execution?environment=7');

@@ -54,7 +54,8 @@ export async function runRegression({ baseUrl, token, timeout, pollMs = 5000, re
           if (url.protocol === 'https:' && !url.username && !url.password) evidenceUrl = url.href;
         }
         if (result.status === 'passed' || result.status === 'failed') {
-          return { runId, evidenceUrl, status: result.status };
+          const { status, providerResult, failedCount } = result;
+          return { runId, evidenceUrl, status, providerResult, failedCount };
         }
         if (result.status !== 'pending') throw new Error('Railway agent returned an unknown status');
       } catch (error) {

@@ -25,6 +25,10 @@ ContextQA account, Railway project, or credentials.
 For engineering teams adopting coding agents, the [release evidence guide](docs/devrel/release-gates-for-ai-software-factories.md)
 shows what to log and measure from staging through human approval and promotion.
 
+## Release evidence and DORA metrics
+
+Use the [release evidence example](examples/release-evidence/) to record the ContextQA result by commit, replay the DORA joins locally, and send a quality measure to LinearB.
+
 ## Before you start
 
 You need two things from ContextQA:

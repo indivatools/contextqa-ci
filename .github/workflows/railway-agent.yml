@@ -1,0 +1,64 @@
+name: Railway QA agent
+
+on:
+  push:
+    branches: [railway-qa-agent]
+    paths:
+      - railway/**
+      - .github/workflows/railway-agent.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: npm --prefix railway test
+
+  pilot:
+    if: vars.CONTEXTQA_RAILWAY_PILOT == 'enabled'
+    needs: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - verdict: passed
+            lane: PASS
+          - verdict: failed
+            lane: FAIL
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Verify a live ContextQA verdict through Railway
+        if: vars.CONTEXTQA_RAILWAY_PILOT_LANE == '' || vars.CONTEXTQA_RAILWAY_PILOT_LANE == matrix.lane
+        env:
+          EXPECTED: ${{ matrix.verdict }}
+          AGENT_URL: ${{ vars[format('RAILWAY_PILOT_{0}_URL', matrix.lane)] }}
+          AGENT_TOKEN: ${{ secrets.RAILWAY_PILOT_PASS_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import { runRegression } from './railway/ci/run.mjs';
+          const result = await runRegression({
+            baseUrl: process.env.AGENT_URL, token: process.env.AGENT_TOKEN, timeout: 3600,
+          });
+          if (result.status !== process.env.EXPECTED || !result.runId) {
+            throw new Error(`Expected ${process.env.EXPECTED}, received ${result.status}. Run ID present: ${Boolean(result.runId)}.`);
+          }
+          if (result.status === 'failed' &&
+              (result.providerResult !== 'FAILURE' || !(result.failedCount > 0))) {
+            throw new Error('Expected an actual test failure from ContextQA, with at least one failed test.');
+          }
+          console.log(`Verified the live ContextQA ${result.status} verdict through Railway.`);
+          if (result.status !== 'passed') process.exitCode = 1;
+          JS
