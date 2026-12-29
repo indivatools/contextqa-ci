@@ -47,6 +47,10 @@ All four paths share the same client. The approved release path also needs your 
 
 ## Take the lab into your own pipeline
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/KT8HCA?utm_medium=integration&utm_source=button&utm_campaign=contextqa_qa_agent&utm_content=github_readme)
+
+Use the button to deploy the QA agent, then enter the ContextQA API token and staging plan ID.
+
 1. **Pick one staging journey.** Choose an action with a clear business consequence, such as submitting a valid checkout. Give it explicit pass criteria and prepare test accounts and disposable data. Create a ContextQA test plan, confirm its staging target, and run it manually once.
 2. **Bind the check to a deploy.** In GitHub Actions, place the test job after a staging deployment readiness check. Record the commit SHA and deployment ID beside the QA run ID so a reviewer can tell exactly what was tested. Keep deployments serialized when they reuse one staging URL.
 3. **Connect a scoped credential.** For direct CI, use the ContextQA action in the [repository's GitHub Actions setup](../../README.md#github-actions). For a Railway-hosted relay, use the [Railway integration instructions](../../railway/README.md). Enter credentials through your secret manager, with access limited to the repository and plan.
