@@ -16,6 +16,10 @@ the run passed.
 
 All of them run the same engine, so behaviour, options and exit codes are identical everywhere.
 
+## Release evidence and DORA metrics
+
+Use the [release evidence example](examples/release-evidence/) to record the ContextQA result by commit, replay the DORA joins locally, and send a quality measure to LinearB.
+
 ## Before you start
 
 You need two things from ContextQA:
