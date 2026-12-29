@@ -86,3 +86,13 @@ test('rejects success with no executed tests', async t => {
   ]);
   assert.equal((await run()).status, 'failed');
 });
+
+test('rejects a result that identifies a different test plan', async t => {
+  const { run } = await startAgent(t, [
+    start(),
+    Response.json({
+      testPlanId: 99, status: 'STATUS_COMPLETED', result: 'SUCCESS', passedCount: 1, totalCount: 1,
+    }),
+  ]);
+  assert.equal((await run()).status, 'error');
+});
