@@ -40,10 +40,10 @@ You need two things from ContextQA:
 
    | Permission | Needed for |
    |---|---|
-   | `TEST_PLAN_EXECUTE` | starting the run, and uploading a mobile build (required) |
-   | `TEST_PLAN_RESULTS_READ` | waiting for the result (required) |
-   | `TEST_CASE_RESULTS_READ` | per-test results in your CI's test report, the job summary and the log (recommended) |
-   | `TEST_STEP_RESULTS_READ` | failed-step screenshots, and failure details for runs from older ContextQA versions (optional) |
+   | **Test plans: Run** (`TEST_PLANS_RUN`) | starting the run, and uploading a mobile build (required) |
+   | **Test cases: Read** (`TEST_CASES_READ`) | waiting for the result, per-test results, and failed-step screenshots (required) |
+
+   A token made on the plan's **CI/CD** tab gets them by itself. The token can only do what the role of the person who created it allows, so that role needs both permissions too.
 
    Store it as a secret in your CI, named `CONTEXTQA_TOKEN`. Never commit it to the repository.
 
@@ -124,7 +124,7 @@ the suite's `time` is the run's wall-clock. A failing test carries the step that
 expected result and the failure type, the device it ran on, and links to its result in ContextQA, to its
 trace and to the full ContextQA report. The failed step's screenshot
 is saved to `reports/contextqa-screenshots/` and referenced from the report as `[[ATTACHMENT|…]]` (shown by
-Jenkins and GitLab); some screenshots need `TEST_STEP_RESULTS_READ`. Upload the folder that holds both, as
+Jenkins and GitLab); some screenshots need **Test cases: Read**. Upload the folder that holds both, as
 above, to keep them.
 
 </details>
@@ -213,13 +213,14 @@ test case in their own test report.
 | Message | Cause |
 |---|---|
 | `ContextQA token is missing` | The `CONTEXTQA_TOKEN` secret is not set, or not passed to the step. |
-| `refused the token (HTTP 401)` | The token is wrong, expired or revoked. Create a new one. |
-| `refused the token (HTTP 403)` | The token lacks a permission listed in [Before you start](#before-you-start), or the runner's IP is outside the token's allowlist. |
+| `refused the token (HTTP 401)` | The token is wrong, expired or revoked: create a new one. A valid token also gets this when it belongs to a ContextQA on another address: set `api-url` to that ContextQA's API address. |
+| `refused the token (HTTP 403)` | The token lacks a permission listed in [Before you start](#before-you-start), or the runner's IP is outside the token's allowlist. If the message contains a web page (HTML), `api-url` is the address of the web app instead of the API. |
+| `returned HTTP 500` when the run starts | The server failed, or it could not read the token. Check the token and `api-url` first, then retry. |
 | `not found (HTTP 404)` | The `api-url` is wrong, or the plan ID does not exist in the token's workspace. |
-| `Per-test results skipped` | The token lacks `TEST_CASE_RESULTS_READ`. The verdict is unaffected; only per-test detail is missing. |
+| `Per-test results skipped` | The token, or its creator's role, lacks **Test cases: Read**. The verdict is unaffected; only per-test detail is missing. |
 | `Per-test results need a ContextQA API token` | The token is a legacy CI token, which reports counts only. Create an API token for per-test detail. |
 | `Per-test results unavailable` | ContextQA did not return the per-test results. The verdict is unaffected; only per-test detail is missing. |
-| `Step results skipped` / `Failed-step screenshots skipped` | The token lacks `TEST_STEP_RESULTS_READ`. Failure details still come from the run's results; only some screenshots, and details of runs from older ContextQA versions, are missing. |
+| `Step results skipped` / `Failed-step screenshots skipped` | The token, or its creator's role, lacks **Test cases: Read**. Failure details still come from the run's results; only some screenshots, and details of runs from older ContextQA versions, are missing. |
 | `Step results unavailable` | ContextQA did not answer the step-results request. The verdict and the rest of the report are unaffected; after three failed requests the report stops asking. |
 | `Screenshot for test case result … not saved` | The screenshot could not be fetched in time, or was larger than 10 MB. The failed step is still reported; the screenshot is in the ContextQA report. |
 | `did not finish within 3600s` | The plan takes longer than the timeout. Raise `timeout`, and your CI's own job timeout above it. |

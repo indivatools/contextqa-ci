@@ -249,7 +249,7 @@ describe('runTestPlan', () => {
     expect(server.requests[0]!.headers.has('authorization')).toBe(false);
   });
 
-  it('keeps the verdict when the token lacks TEST_CASE_RESULTS_READ', async () => {
+  it('keeps the verdict when the token lacks Test cases: Read', async () => {
     const server = new FakeServer()
       .on('GET', '/test_plans/827/execution', () => json({ id: 77 }))
       .on('GET', '/test_plan_results/77/results', () => json(results()))
@@ -260,7 +260,7 @@ describe('runTestPlan', () => {
 
     expect(summary.passed).toBe(true);
     expect(summary.testCases).toBeUndefined();
-    expect(reporter.lines.some((l) => l.includes('TEST_CASE_RESULTS_READ'))).toBe(true);
+    expect(reporter.lines.some((l) => l.includes('Test cases: Read'))).toBe(true);
   });
 
   it('rides out poll failures until the run completes', async () => {
@@ -519,7 +519,7 @@ describe('runTestPlan reports for CI (CON-6433)', () => {
     expect(summary.testCases?.every((t) => t.failedStep === undefined && t.screenshotPath === undefined)).toBe(true);
     expect(summary.testCases?.[0]?.message).toBe('Element not found: #submit');
     expect(fake.calls('/test_step_results')).toHaveLength(1);
-    expect(reporter.lines).toContain('WARN Step results skipped: the token lacks the TEST_STEP_RESULTS_READ permission.');
+    expect(reporter.lines).toContain('WARN Step results skipped: the token lacks the Test cases: Read permission.');
   });
 
   it('adds the failed step but downloads nothing when no screenshot folder is given', async () => {
@@ -711,7 +711,7 @@ describe('runTestPlan reports for CI (CON-6433)', () => {
     const summary = await runTestPlan(options({ screenshotDir: '/tmp/never' }), reporter, { fetch: fake.fetch, ...fakeTime() });
 
     expect(summary.testCases?.[0]?.failedStep?.step).toBe('Click on Pay');
-    expect(reporter.lines).toContain('Failed-step screenshots skipped: the token lacks the TEST_STEP_RESULTS_READ permission.');
+    expect(reporter.lines).toContain('Failed-step screenshots skipped: the token lacks the Test cases: Read permission.');
     expect(reporter.lines.some((l) => l.startsWith('WARN'))).toBe(false);
   });
 

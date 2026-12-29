@@ -362,6 +362,6 @@ describe('renderSummary', () => {
       },
       '827',
     );
-    expect(md).toContain('TEST_CASE_RESULTS_READ');
+    expect(md).toContain('Test cases: Read');
   });
 });

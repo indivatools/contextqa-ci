@@ -343,7 +343,7 @@ run page: the platform and the browser, or on mobile the device, such as `Web - 
 
 - Only the platform and the browser or device name are shown: no browser or OS versions, and no device
   or app IDs.
-- Devices come with the per-test results (`TEST_CASE_RESULTS_READ`), so there is nothing to set up and
+- Devices come with the per-test results (**Test cases: Read**), so there is nothing to set up and
   the token needs no new permission.
 - When no test case in the run says where it ran, there is no **Devices** line and no **Device** column.
 
@@ -395,11 +395,11 @@ instead of a table each. Your CI's test tab still lists every test case of every
 
 **Why is there no Device column?**
 ContextQA did not say where the run's test cases ran. That happens when the token is a legacy CI token or
-lacks `TEST_CASE_RESULTS_READ` (the run then reports counts only), or when ContextQA recorded no device
+lacks **Test cases: Read** (the run then reports counts only), or when ContextQA recorded no device
 for the run. There is nothing to switch on.
 
 **Why do I see only the counts, whatever the view?**
-Per-test results need an API token (`token_…`) with the `TEST_CASE_RESULTS_READ` permission. With a
+Per-test results need an API token (`token_…`) with the **Test cases: Read** permission. With a
 legacy CI token, or without that permission, every view shows the counts and the report link; the log
 says why, and the job summary of a failed run notes it.
 

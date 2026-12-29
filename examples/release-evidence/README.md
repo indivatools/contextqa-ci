@@ -15,7 +15,7 @@ The fixture replays two synthetic weeks for one service. A pre-production failur
 ## Collect evidence from a real repository
 
 1. Create a small, deterministic ContextQA plan in the **CI/CD** tab and validate it against a deliberately broken preview and a corrected preview. Configure the same critical journeys as your baseline. Keep existing coverage.
-2. Copy [the advisory workflow](contextqa-advisory.yml) into the application's `.github/workflows/` directory. Set repository variable `CONTEXTQA_TEST_PLAN_ID` and create a scoped `CONTEXTQA_TOKEN` secret. Start with `TEST_PLAN_EXECUTE` and `TEST_PLAN_RESULTS_READ`. Add case-result read access for coverage verification.
+2. Copy [the advisory workflow](contextqa-advisory.yml) into the application's `.github/workflows/` directory. Set repository variable `CONTEXTQA_TEST_PLAN_ID` and create a scoped `CONTEXTQA_TOKEN` secret. Give it **Test plans: Run** and **Test cases: Read**, which also covers the case results that coverage verification reads.
 3. Have the trusted preview pipeline resolve the full candidate SHA and verify that the preview is serving that exact artifact. Bind the plan to the matching ContextQA environment. Check every URL and environment token. Use one isolated environment per concurrent preview, or serialize access to a dedicated environment for the whole build and test lifecycle.
 4. Call the reusable workflow after that verification. The job stores a machine-readable artifact on the caller's Actions run. A pass in the artifact reflects an internally consistent plan result. Review per-case/browser coverage and the artifact binding before promoting anything to blocking.
 

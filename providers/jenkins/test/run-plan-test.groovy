@@ -68,6 +68,10 @@ r = run(libFile, work, bin, [planId: '827'], [FAKE_EXIT: '2'])
 check('reports a config error on exit 2', r.failure?.contains('configuration or token problem (exit 2)'), r.failure)
 check('skips JUnit when no file was written', r.calls.junit == [], r.calls)
 
+new File(work, 'contextqa-junit.xml').text = '<testsuites/>'
+r = run(libFile, work, bin, [planId: '827'], [FAKE_EXIT: '2'])
+check('does not publish the report of an earlier build', r.calls.junit == [], r.calls)
+
 r = run(libFile, work, bin, [planId: '827'], [FAKE_EXIT: '3'])
 check('reports an infra failure on exit 3', r.failure?.contains('server, network or timeout failure (exit 3)'), r.failure)
 

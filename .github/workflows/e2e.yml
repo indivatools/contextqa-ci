@@ -1,7 +1,7 @@
 # Runs the Action exactly as a customer does, against a real ContextQA test
 # plan on dev. Not on pull requests: a public repo must not hand the secret to
 # fork PRs. Needs the CONTEXTQA_DEV_TOKEN secret (an API token with
-# TEST_PLAN_EXECUTE, TEST_PLAN_RESULTS_READ and TEST_CASE_RESULTS_READ).
+# Test plans: Run and Test cases: Read).
 name: e2e
 
 on:

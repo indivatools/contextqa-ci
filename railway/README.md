@@ -14,7 +14,7 @@ live pilot is verified.
 ## Deploy and configure
 
 1. Open the Railway template once the listing is published. For the first maintainer deployment, connect this repository to a Railway service using the included Dockerfile and generate a public HTTPS domain. Railway uses `/health` to check whether the service can receive requests.
-2. In ContextQA, open a validated regression test plan targeting staging and open its CI/CD tab. Create a scoped API token with TEST_PLAN_EXECUTE and TEST_PLAN_RESULTS_READ. The ContextQA runner must be able to reach the staging application. Keep test account credentials in ContextQA.
+2. In ContextQA, open a validated regression test plan targeting staging and open its CI/CD tab. Create a scoped API token with **Test plans: Run** and **Test cases: Read**. The ContextQA runner must be able to reach the staging application. Keep test account credentials in ContextQA.
 3. Set the Railway service variables below. Set the same agent token as a GitHub Actions secret and save the Railway HTTPS domain as an Actions variable.
 
 | Railway variable | Value |

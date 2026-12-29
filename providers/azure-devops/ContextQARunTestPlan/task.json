@@ -27,7 +27,7 @@
       "label": "API token",
       "required": false,
       "defaultValue": "$(CONTEXTQA_TOKEN)",
-      "helpMarkDown": "A secret pipeline variable holding a ContextQA API token. Needs TEST_PLAN_EXECUTE (which also covers build uploads) and TEST_PLAN_RESULTS_READ, plus TEST_CASE_RESULTS_READ for per-test results and failure details (optionally TEST_STEP_RESULTS_READ for older runs' failure details)."
+      "helpMarkDown": "A secret pipeline variable holding a ContextQA API token. Needs Run on Test plans (which also covers build uploads) and Read on Test cases (the result, per-test results and failure details)."
     },
     {
       "name": "androidBuild",
