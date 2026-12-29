@@ -63,3 +63,5 @@ All four paths share the same client. The approved release path also needs your 
 For a public repository, assume job logs and summaries are public. Put staging URLs, test data, and customer evidence in access-controlled systems and give external readers only the diagnostic detail they need.
 
 [Set up the ContextQA GitHub Actions integration](https://contextqa.com/integrations/github/?utm_source=github&utm_medium=developer_docs&utm_campaign=contextqa_devrel_2026q4&utm_content=release_gate_lab) · [Read the technical article](release-gates-for-ai-software-factories.md)
+
+For a live application-and-agent drill, run the [Astronomy Shop agent recovery lab](astronomy-shop/).

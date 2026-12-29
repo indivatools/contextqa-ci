@@ -25,6 +25,9 @@ ContextQA account, Railway project, or credentials.
 For engineering teams adopting coding agents, the [release evidence guide](docs/devrel/release-gates-for-ai-software-factories.md)
 shows what to log and measure from staging through human approval and promotion.
 
+Try the [Astronomy Shop agent recovery lab](docs/devrel/astronomy-shop/) to reproduce a live agent latency failure
+while the application remains healthy, then verify recovery with an independent check.
+
 ## Release evidence and DORA metrics
 
 Use the [release evidence example](examples/release-evidence/) to record the ContextQA result by commit, replay the DORA joins locally, and send a quality measure to LinearB.

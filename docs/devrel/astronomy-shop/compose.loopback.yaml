@@ -1,0 +1,8 @@
+# Keep the lab's shop and agent entry points on loopback.
+services:
+  frontend-proxy:
+    ports: !override
+      - "127.0.0.1:18081:8080"
+  agent:
+    ports: !override
+      - "127.0.0.1:18091:8010"
