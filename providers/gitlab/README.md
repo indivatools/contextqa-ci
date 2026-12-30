@@ -42,3 +42,10 @@ contextqa:
 
 The CI/CD Catalog only lists components hosted on GitLab. The release workflow mirrors this directory to
 the root of a gitlab.com project, where `templates/run-test-plan.yml` becomes the `run-test-plan` component.
+
+The public project needs a description and the **CI/CD Catalog project** setting enabled before its
+first release. A tag such as `1.2.0` triggers the mirror project's pipeline. The pipeline checks that the
+CLI image for that exact version starts before it creates the Catalog release. Verify that the tag shows
+up in the public Catalog and test a pinned include in a disposable project.
+
+[GitLab Catalog publishing requirements](https://docs.gitlab.com/ci/components/#publish-a-component-project)
