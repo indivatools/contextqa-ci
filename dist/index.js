@@ -19661,6 +19661,13 @@ function authHeaders(token) {
   return isApiToken(token) ? { Authorization: `Bearer ${token}` } : { token };
 }
 
+// packages/core/src/auto-fix.ts
+var AUTO_FIX_VALUES = ["off", "report", "gate"];
+var DEFAULT_AUTO_FIX = "report";
+var AUTO_FIX_RUNNING = "RUNNING";
+var AUTO_FIX_OFF = "OFF";
+var FINAL_AUTO_FIX_PHASES = /* @__PURE__ */ new Set(["DONE", "NOT_FIXABLE", "ATTEMPTS_EXHAUSTED"]);
+
 // packages/core/src/build-source.ts
 var URL_PATTERN = /^https?:\/\//i;
 function toBuildSource(value) {
@@ -19778,12 +19785,19 @@ var ContextQAClient = class {
     }
     return { id, url: stringField(record, "url") };
   }
-  async results(runId) {
-    const body = await this.getJson(`/test_plan_results/${runId}/results`, {}, true);
+  /**
+   * The run's result. With `withAutoFix`, also the run after auto-fix (`include=autoFix`); a server older than
+   * that ignores the parameter and answers without it.
+   */
+  async results(runId, withAutoFix = false) {
+    const params = withAutoFix ? { include: "autoFix" } : {};
+    const body = await this.getJson(`/test_plan_results/${runId}/results`, params, true);
     const record = asRecord(body);
     const startTime = timestampField(record, "startTime");
     const endTime = timestampField(record, "endTime");
+    const autoFix = toAutoFix(record["autoFix"]);
     return {
+      ...autoFix ? { autoFix } : {},
       status: stringField(record, "status") ?? "",
       result: stringField(record, "result") ?? "",
       duration: numberField(record, "duration"),
@@ -19930,6 +19944,39 @@ function wrapNetworkError(label, error2) {
     return new InfraError(`${label}: network error (${error2.message})`, { cause: error2 });
   }
   return error2;
+}
+function toAutoFix(value) {
+  const record = asRecord(value);
+  const status = stringField(record, "status");
+  if (!status) return void 0;
+  const entries = Array.isArray(record["failedTestCases"]) ? record["failedTestCases"] : [];
+  const failedTestCases = [];
+  for (const entry of entries.map(asRecord)) {
+    const testCaseResultId = numberField(entry, "testCaseResultId");
+    const phase = stringField(entry, "phase");
+    if (testCaseResultId === void 0 || !phase) continue;
+    failedTestCases.push({
+      testCaseResultId,
+      testCaseId: numberField(entry, "testCaseId"),
+      latestTestCaseResultId: numberField(entry, "latestTestCaseResultId"),
+      result: stringField(entry, "result"),
+      phase,
+      notFixableReason: stringField(entry, "notFixableReason")
+    });
+  }
+  return {
+    status,
+    result: stringField(record, "result") ?? "",
+    totalCount: numberField(record, "totalCount") ?? 0,
+    passedCount: numberField(record, "passedCount") ?? 0,
+    failedCount: numberField(record, "failedCount") ?? 0,
+    abortedCount: numberField(record, "abortedCount") ?? 0,
+    stoppedCount: numberField(record, "stoppedCount") ?? 0,
+    notExecutedCount: numberField(record, "notExecutedCount") ?? 0,
+    queuedCount: numberField(record, "queuedCount") ?? 0,
+    fixedCount: numberField(record, "fixedCount") ?? 0,
+    failedTestCases
+  };
 }
 function toOutcome(row) {
   const id = numberField(row, "id");
@@ -20148,6 +20195,34 @@ function bySuite(testCases) {
   }
   return suites2;
 }
+function autoFixVerdict(autoFix) {
+  if (!autoFix || autoFix.status === AUTO_FIX_OFF) return void 0;
+  const others = [
+    [autoFix.failedCount, "failed"],
+    [autoFix.abortedCount, "aborted"],
+    [autoFix.stoppedCount, "stopped"],
+    [autoFix.notExecutedCount, "not run"],
+    [autoFix.queuedCount, "still re-running"]
+  ];
+  const counts = [
+    `${autoFix.passedCount} of ${autoFix.totalCount} passed`,
+    ...others.filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`)
+  ];
+  const stillRunning = autoFix.status === AUTO_FIX_RUNNING ? " (auto-fix was still running when the timeout ran out)" : "";
+  return `${autoFix.result}: ${counts.join(", ")}; ${autoFix.fixedCount} fixed by auto-fix${stillRunning}`;
+}
+function autoFixNote(t) {
+  const autoFix = t.autoFix;
+  if (!autoFix) return void 0;
+  if (autoFix.passedOnRerun) return "passed on its re-run";
+  if (autoFix.phase === "NOT_FIXABLE") return autoFix.notFixableReason ? `not fixed (${autoFix.notFixableReason})` : "not fixed";
+  if (autoFix.phase === "ATTEMPTS_EXHAUSTED") return "not fixed (out of re-runs)";
+  if (FINAL_AUTO_FIX_PHASES.has(autoFix.phase)) return "done";
+  return `still in progress (${autoFix.phase})`;
+}
+function fixedByAutoFix(testCases) {
+  return testCases.filter((t) => t.autoFix?.passedOnRerun === true && !isFailing(t));
+}
 function deviceLabel(t) {
   return [t.platform, t.device].filter(Boolean).join(" - ");
 }
@@ -20214,13 +20289,21 @@ function toJUnitXml(summary2, planId) {
 }
 function renderCase(suite, testCase, reportUrl) {
   const open2 = `    <testcase name="${xmlAttr(testCase.name)}" classname="${xmlAttr(suite)}" time="${seconds(testCase.durationMs)}"`;
+  const rerun = testCase.autoFix?.rerunResultUrl;
+  if (testCase.result === PASSED_RESULT && testCase.autoFix?.passedOnRerun) {
+    const note = `Failed in the run; auto-fix fixed the test case and its re-run passed.${rerun ? `
+Re-run: ${rerun}` : ""}`;
+    return [`${open2}>`, `      <system-out>${xmlCdata(note)}</system-out>`, "    </testcase>"];
+  }
   if (testCase.result === PASSED_RESULT) return [`${open2}/>`];
   const step = testCase.failedStep;
   const message = testCase.message || step?.message || testCase.result || "no result";
+  const autoFixNoteText = autoFixNote(testCase);
   const detail = [
     ...failureFacts(testCase).map(({ label, text }) => label ? `${label}: ${text}` : text),
     deviceLabel(testCase) ? `Device: ${deviceLabel(testCase)}` : "",
     testCase.resultUrl ? `Result: ${testCase.resultUrl}` : "",
+    autoFixNoteText ? `Auto-fix: ${autoFixNoteText}${rerun ? ` ${rerun}` : ""}` : "",
     testCase.traceViewerUrl ? `Trace: ${testCase.traceViewerUrl}` : "",
     step && reportUrl ? `Report: ${reportUrl}` : ""
   ].filter(Boolean).join("\n");
@@ -20296,12 +20379,15 @@ function renderLog(summary2, view = DEFAULT_VIEW) {
   const lines = [];
   if (r) {
     lines.push(`Run ${summary2.runId} finished: ${r.result} (${r.passedCount} passed, ${r.failedCount} failed of ${r.totalCount})`);
+    const afterAutoFix = autoFixVerdict(r.autoFix);
+    if (afterAutoFix) lines.push(`After auto-fix: ${afterAutoFix}`);
     const testCases = summary2.testCases ?? [];
     if (shown === "detailed" || shown === "full") lines.push(runTimes(r));
     if (shown !== "compact") lines.push(...devices(testCases));
     if (shown === "detailed") lines.push(...suites(testCases));
     if (shown === "full") lines.push(...allTests(testCases));
     if (shown !== "compact") lines.push(...failures(testCases.filter(isFailing), shown !== "standard"));
+    if (shown !== "compact") lines.push(...fixed(fixedByAutoFix(testCases)));
   } else {
     lines.push(`Run ${summary2.runId} started without waiting for the result`);
   }
@@ -20351,8 +20437,25 @@ function failures(failing, detailed) {
       if (t.resultUrl) lines.push(`    Result: ${t.resultUrl}`);
       else if (t.traceViewerUrl) lines.push(`    Trace: ${t.traceViewerUrl}`);
     }
+    const autoFix = autoFixLine(t);
+    if (autoFix) lines.push(`    ${autoFix}`);
   }
   return [...lines, ...more(failing.length, MAX_LISTED_TESTS)];
+}
+function fixed(fixedTests) {
+  if (fixedTests.length === 0) return [];
+  const lines = ["Fixed by auto-fix (failed in the run, passed on their re-run):"];
+  for (const t of fixedTests.slice(0, MAX_LISTED_TESTS)) {
+    const rerun = t.autoFix?.rerunResultUrl;
+    lines.push(`  ${t.suite} \u203A ${t.name}${rerun ? ` ${rerun}` : ""}`);
+  }
+  return [...lines, ...more(fixedTests.length, MAX_LISTED_TESTS)];
+}
+function autoFixLine(t) {
+  const note = autoFixNote(t);
+  if (!note) return void 0;
+  const rerun = t.autoFix?.rerunResultUrl;
+  return `Auto-fix: ${note}${rerun ? ` ${rerun}` : ""}`;
 }
 function aside(t, withTime) {
   const parts = [deviceLabel(t), withTime ? formatDuration(t.durationMs) : ""].filter(Boolean);
@@ -20382,6 +20485,7 @@ var RUN_PAGE_PATH = /^(.*)\/td\/runs\/\d+\/?$/;
 var NOT_PASSING2 = /* @__PURE__ */ new Set(["FAILURE", "ABORTED"]);
 var MAX_FAILURE_DETAILS = 50;
 var MAX_STEP_READ_FAILURES = 3;
+var HTTP_BAD_REQUEST = 400;
 async function runTestPlan(options, reporter, deps = {}) {
   validate(options);
   const sleep = deps.sleep ?? defaultSleep;
@@ -20399,20 +20503,34 @@ async function runTestPlan(options, reporter, deps = {}) {
   if (!options.wait) {
     return { runId: trigger.id, reportUrl: trigger.url, passed: true };
   }
-  const results = await waitForCompletion(client, reporter, trigger.id, trigger.url, options, sleep, now);
+  const deadline = now() + options.timeoutSeconds * MS_PER_SECOND4;
+  const ended = await waitForCompletion(client, reporter, trigger.id, trigger.url, options, sleep, now, deadline);
+  const autoFixMode = options.autoFix ?? DEFAULT_AUTO_FIX;
+  const isWaitingForAutoFix = autoFixMode !== "off" && ended.result !== PASSING_RESULT;
+  const results = isWaitingForAutoFix ? await waitForAutoFix(client, reporter, trigger.id, ended, options, sleep, now, deadline) : ended;
   const reportUrl = results.reportFileUrl ?? trigger.url;
   const testCases = await collectTestCases(client, reporter, trigger.id, options.token);
   if (testCases) {
     linkResults(testCases, reportUrl);
     await addFailureDetails(client, reporter, testCases, options.screenshotDir);
+    const isGatingAfterAutoFix = autoFixMode === "gate" && isAutoFixDone(results.autoFix);
+    addAutoFix(testCases, results.autoFix, reportUrl, isGatingAfterAutoFix);
   }
   return {
     runId: trigger.id,
     reportUrl: reportUrl ?? void 0,
     results,
     testCases,
-    passed: results.result === PASSING_RESULT
+    passed: isPassed(results, autoFixMode)
   };
+}
+function isPassed(results, autoFixMode) {
+  const autoFix = results.autoFix;
+  if (autoFixMode === "gate" && isAutoFixDone(autoFix)) return autoFix?.result === PASSING_RESULT;
+  return results.result === PASSING_RESULT;
+}
+function isAutoFixDone(autoFix) {
+  return autoFix !== void 0 && autoFix.status !== AUTO_FIX_RUNNING && autoFix.status !== AUTO_FIX_OFF && autoFix.timedOut !== true;
 }
 function validate(options) {
   if (!options.token) {
@@ -20455,8 +20573,7 @@ async function fileSize(path, label) {
     throw new ConfigError(`no ${label} build at ${path}`, { cause: error2 });
   }
 }
-async function waitForCompletion(client, reporter, runId, triggerUrl, options, sleep, now) {
-  const deadline = now() + options.timeoutSeconds * MS_PER_SECOND4;
+async function waitForCompletion(client, reporter, runId, triggerUrl, options, sleep, now, deadline) {
   let lastProgress = "";
   for (; ; ) {
     if (now() >= deadline) {
@@ -20480,6 +20597,60 @@ async function waitForCompletion(client, reporter, runId, triggerUrl, options, s
     }
     if (results.status === RUN_STATUS_COMPLETED) return results;
   }
+}
+async function waitForAutoFix(client, reporter, runId, ended, options, sleep, now, deadline) {
+  let lastProgress = "";
+  for (; ; ) {
+    let results;
+    try {
+      results = await client.results(runId, true);
+    } catch (error2) {
+      if (error2 instanceof HttpError && error2.status === HTTP_BAD_REQUEST) return ended;
+      if (!(error2 instanceof InfraError)) throw error2;
+      reporter.warn(`Reading auto-fix for run ${runId} failed, retrying: ${error2.message}`);
+      if (now() >= deadline) return ended;
+      await sleep(options.pollIntervalSeconds * MS_PER_SECOND4);
+      continue;
+    }
+    const autoFix = results.autoFix;
+    if (!autoFix || autoFix.status === AUTO_FIX_OFF) return results;
+    const progress = formatAutoFixProgress(autoFix);
+    if (progress !== lastProgress) {
+      reporter.info(progress);
+      lastProgress = progress;
+    }
+    if (autoFix.status !== AUTO_FIX_RUNNING) return results;
+    if (now() >= deadline) {
+      reporter.warn(`Auto-fix was still running when the ${options.timeoutSeconds}s timeout ran out; reporting where it stood`);
+      return { ...results, autoFix: { ...autoFix, timedOut: true } };
+    }
+    await sleep(options.pollIntervalSeconds * MS_PER_SECOND4);
+  }
+}
+function formatAutoFixProgress(autoFix) {
+  const failed = autoFix.failedTestCases.length;
+  const pending = autoFix.failedTestCases.filter((t) => !FINAL_AUTO_FIX_PHASES.has(t.phase)).length;
+  const state = autoFix.status === AUTO_FIX_RUNNING ? `${pending} of ${failed} failed test cases still in progress` : "done";
+  return `Auto-fix: ${state} | fixed ${autoFix.fixedCount} | after auto-fix ${autoFix.passedCount}/${autoFix.totalCount} passed`;
+}
+function addAutoFix(testCases, autoFix, reportUrl, isGate) {
+  if (!autoFix) return;
+  const byResultId = new Map(autoFix.failedTestCases.map((entry) => [entry.testCaseResultId, entry]));
+  const portal = portalOf(reportUrl);
+  for (const testCase of testCases) {
+    const entry = byResultId.get(testCase.id);
+    if (!entry) continue;
+    const passedOnRerun = entry.phase === "DONE" && entry.result === PASSING_RESULT;
+    const hasRerun = entry.latestTestCaseResultId !== void 0 && entry.latestTestCaseResultId !== entry.testCaseResultId;
+    const rerunResultUrl = hasRerun && portal ? rerunUrl(portal, entry) : void 0;
+    testCase.autoFix = { phase: entry.phase, passedOnRerun, rerunResultUrl, notFixableReason: entry.notFixableReason };
+    if (isGate && passedOnRerun) testCase.result = PASSING_RESULT;
+  }
+}
+function rerunUrl(portal, entry) {
+  const query = new URLSearchParams({ runResultId: String(entry.latestTestCaseResultId) });
+  if (entry.testCaseId !== void 0) query.set("testCaseId", String(entry.testCaseId));
+  return `${portal}/run-result-view?${query}`;
 }
 function formatProgress(results) {
   const done = results.passedCount + results.failedCount + results.abortedCount + results.stoppedCount + results.notExecutedCount;
@@ -20505,19 +20676,23 @@ async function collectTestCases(client, reporter, runId, token) {
   }
 }
 function linkResults(testCases, reportUrl) {
-  if (!reportUrl) return;
+  const portal = portalOf(reportUrl);
+  if (!portal) return;
+  for (const testCase of testCases) {
+    testCase.resultUrl = resultUrl(portal, testCase);
+  }
+}
+function portalOf(reportUrl) {
+  if (!reportUrl) return void 0;
   let url;
   try {
     url = new URL(reportUrl);
   } catch {
-    return;
+    return void 0;
   }
   const portalPath = RUN_PAGE_PATH.exec(url.pathname)?.[1];
-  if (portalPath === void 0 || url.protocol !== "https:" && url.protocol !== "http:") return;
-  const portal = `${url.origin}${portalPath}`;
-  for (const testCase of testCases) {
-    testCase.resultUrl = resultUrl(portal, testCase);
-  }
+  if (portalPath === void 0 || url.protocol !== "https:" && url.protocol !== "http:") return void 0;
+  return `${url.origin}${portalPath}`;
 }
 function resultUrl(portal, testCase) {
   const page = resultPageOf(testCase);
@@ -20624,6 +20799,11 @@ function renderSummary(summary2, planId, view = DEFAULT_VIEW) {
     if (devices2.size > 0) {
       lines.push("", `**Devices:** ${[...devices2].map(([device, cases]) => `${md(device)}: ${passedOf(cases)}`).join(" \xB7 ")}`);
     }
+    const afterAutoFix = autoFixVerdict(r.autoFix);
+    if (afterAutoFix) {
+      const icon = r.autoFix?.result === PASSED_RESULT ? "\u2705" : "\u274C";
+      lines.push("", `**After auto-fix:** ${icon} ${md(afterAutoFix)}`);
+    }
     if (reportUrl) lines.push("", `[Open the full report in ContextQA](${reportUrl})`);
   }
   if (!testCases) {
@@ -20631,8 +20811,10 @@ function renderSummary(summary2, planId, view = DEFAULT_VIEW) {
     return fit(lines);
   }
   const failing = testCases.filter(isFailing);
+  const fixedTests = fixedByAutoFix(testCases);
   if (shown === "compact") {
     if (failing.length > 0) lines.push("", `**Failing:** ${namedTests(failing)}`);
+    if (fixedTests.length > 0) lines.push("", `**Fixed by auto-fix:** ${namedTests(fixedTests)}`);
     return fit(lines);
   }
   const withDevice = devices2.size > 0;
@@ -20640,6 +20822,7 @@ function renderSummary(summary2, planId, view = DEFAULT_VIEW) {
   if (failing.length > 0) {
     lines.push("", "#### Failing test cases", "", ...shown === "standard" ? failureTable(failing, withDevice) : failureBlocks(failing));
   }
+  if (fixedTests.length > 0) lines.push("", ...fixedTable(fixedTests));
   if (shown === "detailed") lines.push(...otherTests(testCases.filter((t) => !isFailing(t)), withDevice));
   if (shown === "full" && testCases.length > 0) lines.push("", ...allTests2(testCases, withDevice));
   return fit(lines);
@@ -20658,6 +20841,8 @@ function verdictLine(summary2, r, reportUrl, devices2) {
     ...others.filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`),
     formatDuration(runTime(r))
   ];
+  const afterAutoFix = autoFixVerdict(r.autoFix);
+  if (afterAutoFix) parts.push(`after auto-fix ${md(afterAutoFix)}`);
   if (devices2.length > 0) {
     const named = devices2.slice(0, MAX_NAMED_DEVICES).map(md);
     if (devices2.length > MAX_NAMED_DEVICES) named.push(`+${devices2.length - MAX_NAMED_DEVICES} more`);
@@ -20674,10 +20859,25 @@ function namedTests(failing) {
 function failureTable(failing, withDevice) {
   const lines = withDevice ? ["| Test case | Suite | Device | Result | Message |", "|---|---|---|---|---|"] : ["| Test case | Suite | Result | Message |", "|---|---|---|---|"];
   for (const t of failing.slice(0, MAX_LISTED_TESTS2)) {
-    const message = [md(clip(shortFailure(t), MAX_FACT_CHARS2)), traceLink(t)].filter(Boolean).join(" \xB7 ");
+    const message = [md(clip(shortFailure(t), MAX_FACT_CHARS2)), traceLink(t), autoFixCell(t)].filter(Boolean).join(" \xB7 ");
     lines.push(`| ${linkedName(t)} | ${md(t.suite)} | ${deviceCell(t, withDevice)}${md(t.result)} | ${message} |`);
   }
   return [...lines, ...more2(failing.length, MAX_LISTED_TESTS2)];
+}
+function fixedTable(fixedTests) {
+  const lines = ["#### Fixed by auto-fix", "", "| Test case | Suite | Re-run |", "|---|---|---|"];
+  for (const t of fixedTests.slice(0, MAX_LISTED_TESTS2)) {
+    const rerun = href(t.autoFix?.rerunResultUrl);
+    lines.push(`| ${linkedName(t)} | ${md(t.suite)} | ${rerun ? `[\u2705 Passed](${rerun})` : "\u2705 Passed"} |`);
+  }
+  return [...lines, ...more2(fixedTests.length, MAX_LISTED_TESTS2)];
+}
+function autoFixCell(t) {
+  const note = autoFixNote(t);
+  if (!note) return "";
+  const rerun = href(t.autoFix?.rerunResultUrl);
+  const icon = t.autoFix?.passedOnRerun ? "\u2705 " : "";
+  return `${icon}Auto-fix: ${md(note)}${rerun ? ` ([re-run](${rerun}))` : ""}`;
 }
 function suiteTable(testCases) {
   const lines = [
@@ -20705,6 +20905,8 @@ function failureBlocks(failing) {
     );
     const trace = traceLink(t);
     if (trace) items.push(`- ${trace}`);
+    const autoFix = autoFixCell(t);
+    if (autoFix) items.push(`- ${autoFix}`);
     if (items.length > 0) lines.push("", ...items);
   }
   return [...lines, ...more2(failing.length, MAX_LISTED_TESTS2)];
@@ -20804,6 +21006,10 @@ function readInputs(getInput2) {
   if (!VIEW_VALUES.includes(view)) {
     throw new ConfigError(`view must be one of ${VIEW_VALUES.join(", ")}`);
   }
+  const autoFix = value("auto-fix") ?? DEFAULT_AUTO_FIX;
+  if (!AUTO_FIX_VALUES.includes(autoFix)) {
+    throw new ConfigError(`auto-fix must be one of ${AUTO_FIX_VALUES.join(", ")}`);
+  }
   const junitPath = value("junit-path");
   return {
     run: {
@@ -20816,7 +21022,8 @@ function readInputs(getInput2) {
       wait: (value("wait") ?? "true").toLowerCase() !== "false",
       timeoutSeconds: seconds2(value("timeout"), DEFAULT_TIMEOUT_SECONDS, "timeout"),
       pollIntervalSeconds: seconds2(value("poll-interval"), DEFAULT_POLL_INTERVAL_SECONDS, "poll-interval"),
-      screenshotDir: junitPath ? screenshotDirFor(junitPath) : void 0
+      screenshotDir: junitPath ? screenshotDirFor(junitPath) : void 0,
+      autoFix
     },
     failOn,
     view,

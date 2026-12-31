@@ -10,6 +10,12 @@ on:
       plan-id:
         description: Dev test plan to run
         default: '3'
+      api-url:
+        description: ContextQA server to run against, e.g. a ts-portal-server preview (dev when empty)
+        default: ''
+      auto-fix:
+        description: What to do about auto-fix after a failed run (report, gate or off)
+        default: report
   push:
     branches: [main]
   schedule:
@@ -40,9 +46,10 @@ jobs:
         with:
           plan-id: ${{ inputs.plan-id || '3' }}
           token: ${{ secrets.CONTEXTQA_DEV_TOKEN }}
-          api-url: https://server.dev.contextqa.com
+          api-url: ${{ inputs.api-url || 'https://server.dev.contextqa.com' }}
           timeout: '1800'
           junit-path: reports/contextqa.xml
+          auto-fix: ${{ inputs.auto-fix || 'report' }}
           # The dev plans' own verdict is not under test here; the integration is.
           fail-on: never
       - name: The run completed and every output is set
@@ -72,6 +79,8 @@ jobs:
   # The same run through the published reference customers copy, so a broken
   # release tag shows up here rather than in a customer's pipeline.
   published:
+    # The published tag against dev only: a run against another server is testing a change, not the release.
+    if: ${{ !inputs.api-url }}
     environment: e2e-dev
     runs-on: ubuntu-latest
     timeout-minutes: 40

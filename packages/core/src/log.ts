@@ -1,10 +1,13 @@
 import {
   UNSAFE_CHARS,
+  autoFixNote,
+  autoFixVerdict,
   byDevice,
   bySuite,
   clip,
   deviceLabel,
   failureFacts,
+  fixedByAutoFix,
   formatDuration,
   isFailing,
   passedOf,
@@ -30,12 +33,15 @@ export function renderLog(summary: RunSummary, view: View = DEFAULT_VIEW): strin
   const lines: string[] = [];
   if (r) {
     lines.push(`Run ${summary.runId} finished: ${r.result} (${r.passedCount} passed, ${r.failedCount} failed of ${r.totalCount})`);
+    const afterAutoFix = autoFixVerdict(r.autoFix);
+    if (afterAutoFix) lines.push(`After auto-fix: ${afterAutoFix}`);
     const testCases = summary.testCases ?? [];
     if (shown === 'detailed' || shown === 'full') lines.push(runTimes(r));
     if (shown !== 'compact') lines.push(...devices(testCases));
     if (shown === 'detailed') lines.push(...suites(testCases));
     if (shown === 'full') lines.push(...allTests(testCases));
     if (shown !== 'compact') lines.push(...failures(testCases.filter(isFailing), shown !== 'standard'));
+    if (shown !== 'compact') lines.push(...fixed(fixedByAutoFix(testCases)));
   } else {
     lines.push(`Run ${summary.runId} started without waiting for the result`);
   }
@@ -92,8 +98,29 @@ function failures(failing: TestCaseOutcome[], detailed: boolean): string[] {
       if (t.resultUrl) lines.push(`    Result: ${t.resultUrl}`);
       else if (t.traceViewerUrl) lines.push(`    Trace: ${t.traceViewerUrl}`);
     }
+    const autoFix = autoFixLine(t);
+    if (autoFix) lines.push(`    ${autoFix}`);
   }
   return [...lines, ...more(failing.length, MAX_LISTED_TESTS)];
+}
+
+/** Test cases that failed in the run and count as passed because auto-fix fixed them (`auto-fix: gate`). */
+function fixed(fixedTests: TestCaseOutcome[]): string[] {
+  if (fixedTests.length === 0) return [];
+  const lines = ['Fixed by auto-fix (failed in the run, passed on their re-run):'];
+  for (const t of fixedTests.slice(0, MAX_LISTED_TESTS)) {
+    const rerun = t.autoFix?.rerunResultUrl;
+    lines.push(`  ${t.suite} › ${t.name}${rerun ? ` ${rerun}` : ''}`);
+  }
+  return [...lines, ...more(fixedTests.length, MAX_LISTED_TESTS)];
+}
+
+/** "Auto-fix: passed on its re-run <link>", for a failed test case auto-fix said something about. */
+function autoFixLine(t: TestCaseOutcome): string | undefined {
+  const note = autoFixNote(t);
+  if (!note) return undefined;
+  const rerun = t.autoFix?.rerunResultUrl;
+  return `Auto-fix: ${note}${rerun ? ` ${rerun}` : ''}`;
 }
 
 /** The device and, when asked for, the time of a test case, as "(Android - Pixel 9, 1m 42s)"; '' if neither. */

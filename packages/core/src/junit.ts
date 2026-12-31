@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { DEFAULT_SUITE, PASSED_RESULT, bySuite, deviceLabel, failureFacts } from './outcomes.js';
+import { DEFAULT_SUITE, PASSED_RESULT, autoFixNote, bySuite, deviceLabel, failureFacts } from './outcomes.js';
 import type { RunSummary, TestCaseOutcome } from './types.js';
 
 const MS_PER_SECOND = 1_000;
@@ -51,14 +51,22 @@ export function toJUnitXml(summary: RunSummary, planId: string): string {
 
 function renderCase(suite: string, testCase: TestCaseOutcome, reportUrl: string | undefined): string[] {
   const open = `    <testcase name="${xmlAttr(testCase.name)}" classname="${xmlAttr(suite)}" time="${seconds(testCase.durationMs)}"`;
+  const rerun = testCase.autoFix?.rerunResultUrl;
+  if (testCase.result === PASSED_RESULT && testCase.autoFix?.passedOnRerun) {
+    // auto-fix: gate counts it as passed; say that it failed in the run itself.
+    const note = `Failed in the run; auto-fix fixed the test case and its re-run passed.${rerun ? `\nRe-run: ${rerun}` : ''}`;
+    return [`${open}>`, `      <system-out>${xmlCdata(note)}</system-out>`, '    </testcase>'];
+  }
   if (testCase.result === PASSED_RESULT) return [`${open}/>`];
 
   const step = testCase.failedStep;
   const message = testCase.message || step?.message || testCase.result || 'no result';
+  const autoFixNoteText = autoFixNote(testCase);
   const detail = [
     ...failureFacts(testCase).map(({ label, text }) => (label ? `${label}: ${text}` : text)),
     deviceLabel(testCase) ? `Device: ${deviceLabel(testCase)}` : '',
     testCase.resultUrl ? `Result: ${testCase.resultUrl}` : '',
+    autoFixNoteText ? `Auto-fix: ${autoFixNoteText}${rerun ? ` ${rerun}` : ''}` : '',
     testCase.traceViewerUrl ? `Trace: ${testCase.traceViewerUrl}` : '',
     step && reportUrl ? `Report: ${reportUrl}` : '',
   ]

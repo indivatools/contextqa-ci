@@ -1,6 +1,14 @@
 import { authHeaders } from './auth.js';
 import { AuthError, ConfigError, HttpError, InfraError } from './errors.js';
-import type { FailedStep, RunResults, TestCaseOutcome, TriggerResponse, UploadPair } from './types.js';
+import type {
+  AutoFixResults,
+  AutoFixTestCase,
+  FailedStep,
+  RunResults,
+  TestCaseOutcome,
+  TriggerResponse,
+  UploadPair,
+} from './types.js';
 
 const MAX_ATTEMPTS = 3;
 const RETRY_BASE_DELAY_MS = 1_000;
@@ -116,12 +124,19 @@ export class ContextQAClient {
     return { id, url: stringField(record, 'url') };
   }
 
-  async results(runId: number): Promise<RunResults> {
-    const body = await this.getJson(`/test_plan_results/${runId}/results`, {}, true);
+  /**
+   * The run's result. With `withAutoFix`, also the run after auto-fix (`include=autoFix`); a server older than
+   * that ignores the parameter and answers without it.
+   */
+  async results(runId: number, withAutoFix = false): Promise<RunResults> {
+    const params = withAutoFix ? { include: 'autoFix' } : {};
+    const body = await this.getJson(`/test_plan_results/${runId}/results`, params, true);
     const record = asRecord(body);
     const startTime = timestampField(record, 'startTime');
     const endTime = timestampField(record, 'endTime');
+    const autoFix = toAutoFix(record['autoFix']);
     return {
+      ...(autoFix ? { autoFix } : {}),
       status: stringField(record, 'status') ?? '',
       result: stringField(record, 'result') ?? '',
       duration: numberField(record, 'duration'),
@@ -281,6 +296,41 @@ function wrapNetworkError(label: string, error: unknown): unknown {
     return new InfraError(`${label}: network error (${error.message})`, { cause: error });
   }
   return error;
+}
+
+/** `autoFix` of a results answer, when the server sent one with a status. */
+function toAutoFix(value: unknown): AutoFixResults | undefined {
+  const record = asRecord(value);
+  const status = stringField(record, 'status');
+  if (!status) return undefined;
+  const entries = Array.isArray(record['failedTestCases']) ? record['failedTestCases'] : [];
+  const failedTestCases: AutoFixTestCase[] = [];
+  for (const entry of entries.map(asRecord)) {
+    const testCaseResultId = numberField(entry, 'testCaseResultId');
+    const phase = stringField(entry, 'phase');
+    if (testCaseResultId === undefined || !phase) continue;
+    failedTestCases.push({
+      testCaseResultId,
+      testCaseId: numberField(entry, 'testCaseId'),
+      latestTestCaseResultId: numberField(entry, 'latestTestCaseResultId'),
+      result: stringField(entry, 'result'),
+      phase,
+      notFixableReason: stringField(entry, 'notFixableReason'),
+    });
+  }
+  return {
+    status,
+    result: stringField(record, 'result') ?? '',
+    totalCount: numberField(record, 'totalCount') ?? 0,
+    passedCount: numberField(record, 'passedCount') ?? 0,
+    failedCount: numberField(record, 'failedCount') ?? 0,
+    abortedCount: numberField(record, 'abortedCount') ?? 0,
+    stoppedCount: numberField(record, 'stoppedCount') ?? 0,
+    notExecutedCount: numberField(record, 'notExecutedCount') ?? 0,
+    queuedCount: numberField(record, 'queuedCount') ?? 0,
+    fixedCount: numberField(record, 'fixedCount') ?? 0,
+    failedTestCases,
+  };
 }
 
 function toOutcome(row: Record<string, unknown>): TestCaseOutcome | undefined {

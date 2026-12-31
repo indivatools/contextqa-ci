@@ -1,3 +1,5 @@
+import type { AutoFix } from './auto-fix.js';
+
 /** Lifecycle stage of a run (`StatusConstant` on the server). */
 export const RUN_STATUS_COMPLETED = 'STATUS_COMPLETED';
 
@@ -42,6 +44,58 @@ export interface RunResults {
   stoppedCount: number;
   notExecutedCount: number;
   reportFileUrl?: string | null;
+  /** The run after auto-fix: only from a server that answers `include=autoFix`, and only when asked. */
+  autoFix?: AutoFixResults;
+}
+
+/**
+ * `autoFix` on `GET /test_plan_results/{id}/results?include=autoFix`: the run counted by each test case's
+ * latest result, as ContextQA's "after auto-fix" view counts it. The run's own counts never change.
+ */
+export interface AutoFixResults {
+  /** `OFF`, `RUNNING` or `DONE` (see `AUTO_FIX_RUNNING`, `AUTO_FIX_OFF`). */
+  status: string;
+  /** The result after auto-fix, by the rule the run's own result follows. */
+  result: string;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  abortedCount: number;
+  stoppedCount: number;
+  notExecutedCount: number;
+  /** Auto-fix re-runs with no result yet. */
+  queuedCount: number;
+  /** Test cases auto-fix fixed: a re-run of the fixed test case passed. */
+  fixedCount: number;
+  /** One entry per test case that failed in the run. */
+  failedTestCases: AutoFixTestCase[];
+  /** Auto-fix was still working when the timeout ran out: this is where it stood. */
+  timedOut?: boolean;
+}
+
+/** One test case that failed in the run, and where it stands after auto-fix. */
+export interface AutoFixTestCase {
+  /** The failed result in the run: a `TestCaseOutcome.id`. */
+  testCaseResultId: number;
+  testCaseId?: number;
+  /** Its latest result: the last auto-fix re-run, or the failure itself. */
+  latestTestCaseResultId?: number;
+  /** That latest result's outcome; undefined while the re-run executes. */
+  result?: string;
+  /** `DONE`, `NOT_FIXABLE`, `ATTEMPTS_EXHAUSTED`, or a phase still in progress. */
+  phase: string;
+  /** Why auto-fix did not fix it, when known, e.g. `NO_FIX_PROPOSED`. */
+  notFixableReason?: string;
+}
+
+/** What auto-fix did for one failed test case, as the reports show it. */
+export interface AutoFixOutcome {
+  phase: string;
+  /** Auto-fix fixed the test case and its re-run passed. */
+  passedOnRerun: boolean;
+  /** The re-run's result in ContextQA, when there is one. */
+  rerunResultUrl?: string;
+  notFixableReason?: string;
 }
 
 /** One row of the run report, reduced to what a CI test tab can show. */
@@ -63,6 +117,11 @@ export interface TestCaseOutcome {
   failedStep?: FailedStep;
   /** The failed step's screenshot, saved next to the JUnit report. */
   screenshotPath?: string;
+  /**
+   * What auto-fix did, for a test case that failed in the run. With `auto-fix: gate`, a test case whose re-run
+   * passed has `result` SUCCESS: it counts as passed, and this says it failed in the run itself.
+   */
+  autoFix?: AutoFixOutcome;
 }
 
 /**
@@ -104,6 +163,8 @@ export interface RunOptions {
   timeoutSeconds: number;
   /** Save each failed step's screenshot into this directory (usually next to the JUnit report). */
   screenshotDir?: string;
+  /** What to do about auto-fix after a failed run (`AutoFix`); `report` when unset. */
+  autoFix?: AutoFix;
 }
 
 export interface RunSummary {

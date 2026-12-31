@@ -40,6 +40,9 @@ inputs:
   view:
     description: "How much the job summary and the end of the log show: `compact` (the verdict; the summary also names the failing tests), `standard` (each failing test case with its error), `detailed` (also the suites, and each failure in full) or `full` (every test case). The JUnit report, outputs, annotations and exit code are the same in every view."
     default: standard
+  auto-fix:
+    description: "What to do about ContextQA's auto-fix after a failed run: `report` waits for it, within `timeout`, and shows which test cases it fixed, still passing or failing the job on the run's own result; `gate` also passes or fails the job on the result after auto-fix; `off` reports the run as it ended."
+    default: report
 
 outputs:
   run-id:

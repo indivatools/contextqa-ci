@@ -772,3 +772,136 @@ describe('runTestPlan reports for CI (CON-6433)', () => {
     expect(fake.calls('/test_step_results')).toHaveLength(0);
   });
 });
+
+describe('runTestPlan after auto-fix (CON-7376)', () => {
+  const failedRun = results({ result: 'FAILURE', totalCount: 3, passedCount: 0, failedCount: 3 });
+  const failedCases = { content: [testCaseRow(1, 'FAILURE'), testCaseRow(2, 'FAILURE'), testCaseRow(3, 'FAILURE')], last: true };
+
+  /** Run 74847 on QA, by shape: case 1 had no fix proposed, auto-fix fixed 2 (re-run 12) and, once done, 3 (re-run 13). */
+  function autoFix(status: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    const done = status !== 'RUNNING';
+    return {
+      status,
+      result: 'FAILURE',
+      totalCount: 3,
+      passedCount: done ? 2 : 1,
+      failedCount: done ? 1 : 2,
+      fixedCount: done ? 2 : 1,
+      failedTestCases: [
+        { testCaseResultId: 1, testCaseId: 1001, latestTestCaseResultId: 1, result: 'FAILURE', phase: 'NOT_FIXABLE', notFixableReason: 'NO_FIX_PROPOSED' },
+        { testCaseResultId: 2, testCaseId: 1002, latestTestCaseResultId: 12, result: 'SUCCESS', phase: 'DONE' },
+        done
+          ? { testCaseResultId: 3, testCaseId: 1003, latestTestCaseResultId: 13, result: 'SUCCESS', phase: 'DONE' }
+          : { testCaseResultId: 3, testCaseId: 1003, latestTestCaseResultId: 3, result: 'FAILURE', phase: 'SANDBOX_RUNNING' },
+      ],
+      ...overrides,
+    };
+  }
+
+  function server(...afterTheRun: (() => Response)[]): FakeServer {
+    return new FakeServer()
+      .on('GET', '/test_plans/827/execution', () => json({ id: 77, url: 'https://app.example.com/td/runs/77' }))
+      .on('GET', '/test_plan_results/77/results', () => json(failedRun), ...afterTheRun)
+      .on('GET', '/test_case_results', () => json(failedCases))
+      .on('GET', '/test_step_results', () => json({ content: [] }));
+  }
+
+  function autoFixCalls(fake: FakeServer): number {
+    return fake.calls('/test_plan_results/77/results').filter((call) => call.url.searchParams.get('include') === 'autoFix').length;
+  }
+
+  it('report (the default): waits until auto-fix is done, shows what it fixed, and keeps the run\'s own verdict', async () => {
+    const fake = server(() => json({ ...failedRun, autoFix: autoFix('RUNNING') }), () => json({ ...failedRun, autoFix: autoFix('DONE') }));
+    const time = fakeTime();
+    const reporter = recordingReporter();
+
+    const summary = await runTestPlan(options(), reporter, { fetch: fake.fetch, ...time });
+
+    expect(autoFixCalls(fake)).toBe(2);
+    expect(summary.passed).toBe(false);
+    expect(summary.results?.result).toBe('FAILURE');
+    expect(summary.results?.autoFix).toMatchObject({ status: 'DONE', passedCount: 2, failedCount: 1, fixedCount: 2 });
+    expect(summary.testCases?.map((t) => [t.id, t.result, t.autoFix?.phase, t.autoFix?.passedOnRerun])).toEqual([
+      [1, 'FAILURE', 'NOT_FIXABLE', false],
+      [2, 'FAILURE', 'DONE', true],
+      [3, 'FAILURE', 'DONE', true],
+    ]);
+    expect(summary.testCases?.[0]?.autoFix?.notFixableReason).toBe('NO_FIX_PROPOSED');
+    expect(summary.testCases?.[1]?.autoFix?.rerunResultUrl).toBe('https://app.example.com/run-result-view?runResultId=12&testCaseId=1002');
+    expect(summary.testCases?.[0]?.autoFix?.rerunResultUrl).toBeUndefined();
+    expect(reporter.lines).toContain('Auto-fix: 1 of 3 failed test cases still in progress | fixed 1 | after auto-fix 1/3 passed');
+    expect(reporter.lines).toContain('Auto-fix: done | fixed 2 | after auto-fix 2/3 passed');
+  });
+
+  it('gate: passes or fails on the result after auto-fix, and a test case whose re-run passed counts as passed', async () => {
+    const allFixed = autoFix('DONE', {
+      result: 'SUCCESS',
+      passedCount: 3,
+      failedCount: 0,
+      fixedCount: 3,
+      failedTestCases: [1, 2, 3].map((id) => ({ testCaseResultId: id, testCaseId: 1000 + id, latestTestCaseResultId: 10 + id, result: 'SUCCESS', phase: 'DONE' })),
+    });
+
+    const fixed = await runTestPlan(options({ autoFix: 'gate' }), recordingReporter(), {
+      fetch: server(() => json({ ...failedRun, autoFix: allFixed })).fetch,
+      ...fakeTime(),
+    });
+    const notAllFixed = await runTestPlan(options({ autoFix: 'gate' }), recordingReporter(), {
+      fetch: server(() => json({ ...failedRun, autoFix: autoFix('DONE') })).fetch,
+      ...fakeTime(),
+    });
+
+    expect(fixed.passed).toBe(true);
+    expect(fixed.testCases?.map((t) => t.result)).toEqual(['SUCCESS', 'SUCCESS', 'SUCCESS']);
+    expect(fixed.testCases?.every((t) => t.autoFix?.passedOnRerun)).toBe(true);
+    expect(notAllFixed.passed).toBe(false);
+    expect(notAllFixed.testCases?.map((t) => t.result)).toEqual(['FAILURE', 'SUCCESS', 'SUCCESS']);
+  });
+
+  it('gate: keeps the run\'s own verdict when auto-fix was still running at the timeout', async () => {
+    const fake = server(() => json({ ...failedRun, autoFix: autoFix('RUNNING', { result: 'SUCCESS' }) }));
+    const reporter = recordingReporter();
+
+    const summary = await runTestPlan(options({ autoFix: 'gate', timeoutSeconds: 60 }), reporter, { fetch: fake.fetch, ...fakeTime() });
+
+    expect(summary.passed).toBe(false);
+    expect(summary.results?.autoFix?.timedOut).toBe(true);
+    expect(reporter.lines).toContain('WARN Auto-fix was still running when the 60s timeout ran out; reporting where it stood');
+  });
+
+  it('off: never asks for auto-fix', async () => {
+    const fake = server(() => json({ ...failedRun, autoFix: autoFix('DONE') }));
+
+    const summary = await runTestPlan(options({ autoFix: 'off' }), recordingReporter(), { fetch: fake.fetch, ...fakeTime() });
+
+    expect(autoFixCalls(fake)).toBe(0);
+    expect(summary.results?.autoFix).toBeUndefined();
+    expect(summary.testCases?.every((t) => t.autoFix === undefined)).toBe(true);
+  });
+
+  it('a passing run never waits for auto-fix', async () => {
+    const fake = new FakeServer()
+      .on('GET', '/test_plans/827/execution', () => json({ id: 77 }))
+      .on('GET', '/test_plan_results/77/results', () => json(results()))
+      .on('GET', '/test_case_results', () => json({ content: [testCaseRow(1, 'SUCCESS')], last: true }));
+
+    const summary = await runTestPlan(options({ autoFix: 'gate' }), recordingReporter(), { fetch: fake.fetch, ...fakeTime() });
+
+    expect(summary.passed).toBe(true);
+    expect(autoFixCalls(fake)).toBe(0);
+  });
+
+  it.each([
+    ['answers without the block (a server before CON-7376)', () => json(failedRun)],
+    ['refuses the include with a 400', () => text('{"error":"Unknown include [autoFix]"}', 400)],
+    ['says auto-fix is off for the run', () => json({ ...failedRun, autoFix: autoFix('OFF') })],
+  ])('reports the run as it ended when the server %s', async (_, answer) => {
+    const fake = server(answer);
+
+    const summary = await runTestPlan(options({ autoFix: 'gate' }), recordingReporter(), { fetch: fake.fetch, ...fakeTime() });
+
+    expect(autoFixCalls(fake)).toBe(1);
+    expect(summary.passed).toBe(false);
+    expect(summary.testCases?.map((t) => t.result)).toEqual(['FAILURE', 'FAILURE', 'FAILURE']);
+  });
+});

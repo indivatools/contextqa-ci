@@ -73,6 +73,19 @@
       "helpMarkDown": "How much the summary on the Extensions tab and the end of the log show. The Tests tab, the output variables and the task result are the same in every view. [Views](https://github.com/indivatools/contextqa-ci/blob/main/docs/report-views.md)"
     },
     {
+      "name": "autoFix",
+      "type": "pickList",
+      "label": "Auto-fix",
+      "defaultValue": "report",
+      "required": false,
+      "options": {
+        "report": "Report (wait for auto-fix and show what it fixed)",
+        "gate": "Gate (also pass or fail on the result after auto-fix)",
+        "off": "Off (report the run as it ended)"
+      },
+      "helpMarkDown": "What to do about ContextQA's auto-fix after a failed run. Report waits for it within the timeout and shows which test cases it fixed; the task still passes or fails on the run's own result. Gate also passes or fails the task on the result after auto-fix."
+    },
+    {
       "name": "apiUrl",
       "type": "string",
       "label": "API URL",

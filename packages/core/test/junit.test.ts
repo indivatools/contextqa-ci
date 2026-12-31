@@ -209,3 +209,27 @@ describe('exitCodeFor', () => {
     expect(exitCodeFor({ runId: 1, passed: true }, 'failure')).toBe(0);
   });
 });
+
+describe('toJUnitXml after auto-fix (CON-7376)', () => {
+  const rerun = 'https://app.example.com/run-result-view?runResultId=12&testCaseId=1002';
+
+  it('notes on a failure what auto-fix did, with the link to its re-run', () => {
+    const testCase = outcome(2, 'FAILURE', {
+      message: 'Element not found',
+      autoFix: { phase: 'DONE', passedOnRerun: true, rerunResultUrl: rerun },
+    });
+    const xml = toJUnitXml({ runId: 9, results: baseResults, passed: false, testCases: [testCase] }, '827');
+
+    expect(xml).toContain(`Auto-fix: passed on its re-run ${rerun}`);
+  });
+
+  it('gate: a test case auto-fix fixed passes, and says it failed in the run', () => {
+    const testCase = outcome(2, 'SUCCESS', { autoFix: { phase: 'DONE', passedOnRerun: true, rerunResultUrl: rerun } });
+    const xml = toJUnitXml({ runId: 9, results: baseResults, passed: true, testCases: [testCase] }, '827');
+
+    expect(xml).toContain('tests="1" failures="0" errors="0" skipped="0"');
+    expect(xml).toContain(
+      `<system-out><![CDATA[Failed in the run; auto-fix fixed the test case and its re-run passed.\nRe-run: ${rerun}]]></system-out>`,
+    );
+  });
+});

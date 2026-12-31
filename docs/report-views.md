@@ -305,6 +305,37 @@ Failing test cases:
 Report: https://your-company.contextqa.com/td/runs/4512
 ```
 
+## After auto-fix
+
+With `auto-fix: report` (the default) or `gate`, a failed run is followed until ContextQA's auto-fix has nothing
+left to do ([After auto-fix](../README.md#after-auto-fix)). Every view then adds one line with the run after
+auto-fix, and each failing test case says what auto-fix did. In the job summary (`standard`):
+
+```markdown
+**After auto-fix:** ❌ FAILURE: 2 of 3 passed, 1 failed; 2 fixed by auto-fix
+
+| Test case | Suite | Result | Message |
+|---|---|---|---|
+| [Verify login](…) | KV-CICD | FAILURE | Element not found · Auto-fix: not fixed (NO_FIX_PROPOSED) |
+| [Verify checkout](…) | KV-CICD | FAILURE | Page did not load · ✅ Auto-fix: passed on its re-run ([re-run](…)) |
+```
+
+At the end of the log:
+
+```text
+Run 74847 finished: FAILURE (0 passed, 3 failed of 3)
+After auto-fix: FAILURE: 2 of 3 passed, 1 failed; 2 fixed by auto-fix
+Failing test cases:
+  FAILURE KV-CICD › Verify checkout (Web - Chromium)
+    Page did not load
+    Result: https://acme.contextqa.com/run-result-view?testCaseId=33076&runResultId=157712&isManualExecution=false
+    Auto-fix: passed on its re-run https://acme.contextqa.com/run-result-view?runResultId=157715&testCaseId=33076
+```
+
+With `gate`, a test case auto-fix fixed counts as passed: it leaves the failing test cases and is listed under
+**Fixed by auto-fix** (`Fixed by auto-fix (failed in the run, passed on their re-run):` in the log), and the
+JUnit report shows it passed, with a note that it failed in the run and a link to its re-run.
+
 ## Test case links
 
 Each test case links to its result in ContextQA: that test case, in that run.

@@ -17,6 +17,7 @@ pipelines:
                 CONTEXTQA_ANDROID_BUILD: build/app-release.apk   # optional
                 CONTEXTQA_JUNIT_PATH: test-results/contextqa.xml
                 CONTEXTQA_VIEW: detailed   # optional: compact, standard (default), detailed or full
+                CONTEXTQA_AUTO_FIX: gate   # optional: report (default), gate or off
 ```
 
 1. Add `CONTEXTQA_TOKEN` as a **secured** repository or deployment variable. Use an API token with
@@ -37,6 +38,7 @@ The step fails unless the run passes. Set `CONTEXTQA_FAIL_ON: never` to only rep
 | `CONTEXTQA_JUNIT_PATH` | | none |
 | `CONTEXTQA_FAIL_ON` | | `failure` |
 | `CONTEXTQA_VIEW` | | `standard` (or `compact`, `detailed`, `full`) |
+| `CONTEXTQA_AUTO_FIX` | | `report` (or `gate`, `off`) |
 
 Bitbucket's step limit is 120 minutes by default; raise `max-time` on the step if `CONTEXTQA_TIMEOUT` is
 longer.
@@ -46,3 +48,5 @@ longer.
 (`standard`, the default), each failure in full with a breakdown by suite (`detailed`), or every test case
 (`full`). The **Tests** tab is the same in every view.
 [Summary and log views](../../docs/report-views.md) has a sample of each.
+
+`CONTEXTQA_AUTO_FIX` sets what happens after a failed run while ContextQA's auto-fix repairs the failed test cases: `report` (the default) waits for it and shows what it fixed in the step log and the test results, `gate` also passes or fails the job on the result after auto-fix, and `off` reports the run as it ended. See [After auto-fix](https://github.com/indivatools/contextqa-ci#after-auto-fix).

@@ -104,6 +104,56 @@ describe('runAction', () => {
     expect(f.summaries[0]).toContain('Element not found: #submit (failed step: Click on Pay)');
   });
 
+  describe('auto-fix (CON-7376)', () => {
+    /** A run whose one failure auto-fix fixed: its re-run 12 passed. */
+    function fixedByAutoFixServer(): FakeServer {
+      const failedRun = results({ result: 'FAILURE', totalCount: 1, passedCount: 0, failedCount: 1 });
+      const autoFix = {
+        status: 'DONE',
+        result: 'SUCCESS',
+        totalCount: 1,
+        passedCount: 1,
+        failedCount: 0,
+        fixedCount: 1,
+        failedTestCases: [{ testCaseResultId: 2, testCaseId: 1002, latestTestCaseResultId: 12, result: 'SUCCESS', phase: 'DONE' }],
+      };
+      const failedCase = {
+        id: 2,
+        testCaseId: 1002,
+        result: 'FAILURE',
+        duration: 1000,
+        shortMessage: 'Element not found',
+        testCaseDetails: { name: 'Pay' },
+        testSuite: { name: 'Checkout' },
+      };
+      return new FakeServer()
+        .on('GET', '/test_plans/827/execution', () => json({ id: 77, url: 'https://app.example.com/td/runs/77' }))
+        .on('GET', '/test_plan_results/77/results', () => json(failedRun), () => json({ ...failedRun, autoFix }))
+        .on('GET', '/test_case_results', () => json({ content: [failedCase], last: true }))
+        .on('GET', '/test_step_results', () => json({ content: [] }));
+    }
+
+    it('report (the default): shows what auto-fix fixed, and still fails on the run itself', async () => {
+      const f = fakeIo({ 'plan-id': '827', token: TOKEN });
+      await runAction(f.io, { fetch: fixedByAutoFixServer().fetch, ...fakeTime() });
+
+      expect(f.failed).toHaveLength(1);
+      expect(f.summaries[0]).toContain('**After auto-fix:** ✅ SUCCESS: 1 of 1 passed; 1 fixed by auto-fix');
+      expect(f.summaries[0]).toContain(
+        '✅ Auto-fix: passed on its re-run ([re-run](https://app.example.com/run-result-view?runResultId=12&amp;testCaseId=1002))',
+      );
+    });
+
+    it('gate: passes once auto-fix fixed every failure', async () => {
+      const f = fakeIo({ 'plan-id': '827', token: TOKEN, 'auto-fix': 'gate' });
+      await runAction(f.io, { fetch: fixedByAutoFixServer().fetch, ...fakeTime() });
+
+      expect(f.failed).toEqual([]);
+      expect(f.summaries[0]).toContain('#### Fixed by auto-fix');
+      expect(f.summaries[0]).toContain('| [✅ Passed](https://app.example.com/run-result-view?runResultId=12&amp;testCaseId=1002) |');
+    });
+  });
+
   it('writes the job summary in the chosen view', async () => {
     const f = fakeIo({ 'plan-id': '827', token: TOKEN, view: 'compact' });
 
@@ -198,6 +248,7 @@ describe('runAction', () => {
     [{ 'plan-id': 'abc', token: TOKEN }, 'plan id must be a number'],
     [{ 'plan-id': '827', token: TOKEN, 'fail-on': 'often' }, 'fail-on must be one of'],
     [{ 'plan-id': '827', token: TOKEN, view: 'tiny' }, 'view must be one of compact, standard, detailed, full'],
+    [{ 'plan-id': '827', token: TOKEN, 'auto-fix': 'maybe' }, 'auto-fix must be one of off, report, gate'],
     [{ 'plan-id': '827', token: TOKEN, timeout: '0' }, 'timeout must be a positive'],
   ])('fails cleanly on bad input %j', async (inputs, message) => {
     const f = fakeIo(inputs);

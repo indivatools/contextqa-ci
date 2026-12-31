@@ -1,8 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  AUTO_FIX_VALUES,
   ConfigError,
   ContextQAError,
+  DEFAULT_AUTO_FIX,
   DEFAULT_VIEW,
   ExitCode,
   FAIL_ON_VALUES,
@@ -18,6 +20,7 @@ import {
   runTestPlan,
   toBuildSource,
   toJUnitXml,
+  type AutoFix,
   type FailOn,
   type RunDeps,
   type RunOptions,
@@ -94,6 +97,10 @@ function readConfig(io: TaskIo): TaskConfig {
   if (!(VIEW_VALUES as readonly string[]).includes(view)) {
     throw new ConfigError(`view must be one of ${VIEW_VALUES.join(', ')}`);
   }
+  const autoFix = input('autoFix') ?? DEFAULT_AUTO_FIX;
+  if (!(AUTO_FIX_VALUES as readonly string[]).includes(autoFix)) {
+    throw new ConfigError(`autoFix must be one of ${AUTO_FIX_VALUES.join(', ')}`);
+  }
   // A secret pipeline variable is only visible to a task through an input or an
   // explicit env: mapping, so accept either.
   const token = input('token') ?? io.getEnv('CONTEXTQA_TOKEN')?.trim() ?? '';
@@ -111,6 +118,7 @@ function readConfig(io: TaskIo): TaskConfig {
       wait: (input('wait') ?? 'true').toLowerCase() !== 'false',
       timeoutSeconds: seconds(input('timeout'), DEFAULT_TIMEOUT_SECONDS, 'timeout'),
       pollIntervalSeconds: seconds(input('pollInterval'), DEFAULT_POLL_INTERVAL_SECONDS, 'pollInterval'),
+      autoFix: autoFix as AutoFix,
     },
     failOn: failOn as FailOn,
     view: view as View,
