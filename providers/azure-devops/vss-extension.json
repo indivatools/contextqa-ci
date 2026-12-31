@@ -7,7 +7,7 @@
   "description": "Run a ContextQA test plan from Azure Pipelines and gate the pipeline on the result.",
   "public": false,
   "categories": ["Azure Pipelines"],
-  "tags": ["testing", "test automation", "contextqa"],
+  "tags": ["testing", "test automation", "contextqa", "quality gates", "release evidence"],
   "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
   "icons": { "default": "images/icon.png" },
   "content": { "details": { "path": "README.md" } },

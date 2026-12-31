@@ -1,0 +1,21 @@
+# Example only. Merge metadata.links into your existing service descriptor when
+# you already have a Backstage Component.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: example-checkout
+  description: Example catalog entry for a service that reports release evidence.
+  tags:
+    - dora
+    - release-evidence
+  links:
+    - title: Measure release velocity with ContextQA and DORA
+      url: https://learning.contextqa.com/ai-software-factory/ai-software-factory/measure-release-velocity?utm_source=backstage&utm_medium=referral&utm_campaign=contextqa_dora&utm_content=service_catalog
+      type: documentation
+    - title: Release evidence examples
+      url: https://github.com/indivatools/contextqa-ci/tree/main/examples/release-evidence
+      type: documentation
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/example-team
