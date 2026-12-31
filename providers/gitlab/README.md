@@ -1,13 +1,14 @@
 # ContextQA for GitLab CI/CD
 
-A [CI/CD component](https://docs.gitlab.com/ci/components/) that runs a ContextQA test plan and fails the
+A [GitLab CI/CD Catalog component](https://gitlab.com/explore/catalog/contextqa-open-source/contextqa-ci) that runs a ContextQA test plan and fails the
 pipeline unless it passes. Results show in the merge request's test summary and the pipeline's **Tests** tab.
 
 ```yaml
 include:
-  - component: gitlab.com/contextqa/contextqa-ci/run-test-plan@1
+  - component: gitlab.com/contextqa-open-source/contextqa-ci/run-test-plan@1.2.0
     inputs:
       plan-id: "827"
+      image-tag: "1.2.0"
       android-build: build/app-release.apk   # optional, e.g. an artifact from your build job
       view: detailed                         # optional: compact, standard (default), detailed or full
 ```
