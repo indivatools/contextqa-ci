@@ -25,6 +25,9 @@ ContextQA account, Railway project, or credentials.
 For engineering teams adopting coding agents, the [release evidence guide](docs/devrel/release-gates-for-ai-software-factories.md)
 shows what to log and measure from staging through human approval and promotion.
 
+Try the [Astronomy Shop agent recovery lab](docs/devrel/astronomy-shop/) to reproduce a live agent latency failure
+while the application remains healthy, then verify recovery with an independent check.
+
 ## Release evidence and DORA metrics
 
 Use the [release evidence examples](examples/release-evidence/) to record the ContextQA result by commit, replay the DORA joins locally, and send a quality measure to LinearB. Use the [GitLab advisory job](examples/release-evidence/gitlab-advisory.yml) to collect evidence beside GitLab DORA metrics, or link the guide from your [Backstage service catalog](examples/release-evidence/catalog-info.yaml). Learn how to structure a baseline and pilot in the [ContextQA release velocity guide](https://learning.contextqa.com/ai-software-factory/ai-software-factory/measure-release-velocity?utm_source=github&utm_medium=referral&utm_campaign=contextqa_dora&utm_content=ci_readme).
